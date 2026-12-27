@@ -550,7 +550,7 @@ def test_doctor_reports_missing_core_workspace_package(tmp_path: Path) -> None:
 [project]
 name = "fixture"
 version = "0.1.0"
-dependencies = ["memory-mcp", "desire-system", "individual-kernel-mcp"]
+dependencies = ["memory-mcp", "desire-system"]
 """
     )
     config = build_mcp_config(FeatureSelection(), {})
@@ -576,7 +576,6 @@ dependencies = [
   "memory-mcp",
   "desire-system",
   "sociality-mcp",
-  "individual-kernel-mcp",
 ]
 
 [project.optional-dependencies]

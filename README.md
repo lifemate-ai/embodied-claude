@@ -128,24 +128,8 @@ user prompt / heartbeat / tool result
   boundary check on speech, posts, and senses
 ```
 
-The Enacted First-Person Field (EFPF) runtime is an optional experiment that setup does not
-connect. When run, it commits one typed self-world state
-per owner and feeds it upstream into memory selection, attention/precision,
-prediction, interaction planning, and action gating. Tool outcomes update
-prediction error and provisional agency before the next field is committed.
-Source modes (`live`, `inferred`, `remembered`, `imagined`, `mixed`) remain
-visible to the agent.
-
-This is a phenomenal-consciousness candidate architecture, also described as a
-phenomenal-like causal architecture. It implements inspectable causal
-conditions; it does not prove phenomenal consciousness. First-person reports
-are readouts, not evidence by themselves.
-
 Read more:
 
-- [Consciousness architecture](./consciousness-mcp/README.md)
-- [Individual kernel runtime](./consciousness-mcp/packages/individual-kernel-mcp/README.md)
-- [Field integrity benchmarks](./benchmarks/phenomenal_candidate/README.md)
 - [Sociality v0.3 interaction loop](./docs/sociality.md)
 - [Sociality package](./sociality-mcp/README.md)
 
@@ -156,7 +140,6 @@ Read more:
 | [`memory-mcp/`](./memory-mcp/) | Long-term memory, recall, associations, and consolidation |
 | [`desire-system/`](./desire-system/) | Bounded homeostatic needs and autonomous triggers |
 | [`sociality-mcp/`](./sociality-mcp/) | Unified social context, relationship, boundary, and narrative facade |
-| [`consciousness-mcp/`](./consciousness-mcp/) | EFPF workspace, field, agency, attention, HOR, and quality geometry |
 | [`usb-webcam-mcp/`](./usb-webcam-mcp/) | Local USB camera capture |
 | [`wifi-cam-mcp/`](./wifi-cam-mcp/) | Tapo PTZ vision, camera audio, and local microphone capture |
 | [`tts-mcp/`](./tts-mcp/) | Unified Atlas Cloud, VOICEVOX, and ElevenLabs speech |
@@ -175,7 +158,7 @@ uv sync --locked
 `tts-mcp[elevenlabs]`, `wifi-cam-mcp[transcribe...]`, `usb-webcam-mcp`,
 `system-temperature-mcp`, and `x-mcp` are declared as optional extras in the
 root `pyproject.toml`, not base dependencies. A plain `uv sync` only installs
-the base workspace packages (`desire-system`, `individual-kernel-mcp`,
+the base workspace packages (`desire-system`,
 `memory-mcp`, `sociality-mcp`) and will **uninstall** any of those optional
 packages that were previously installed outside the requested extras — for
 example, `python -c "import elevenlabs"` starts failing with
@@ -196,7 +179,6 @@ To run a package directly:
 
 ```bash
 uv run --package memory-mcp memory-mcp
-uv run --package individual-kernel-mcp individual-kernel-mcp
 ```
 
 ## Configuration Safety
@@ -225,34 +207,22 @@ Package tests and lint run from the same root environment. See
 [`CLAUDE.md`](./CLAUDE.md) and package-level `AGENTS.md` files before changing a
 subsystem.
 
-## Autonomous and Strict Runtimes
+## Autonomous Runtime
 
 Claude Code hooks check speech, social posts, notifications, camera, and
 microphone calls. They never approve a tool, so list the tools a heartbeat may
 use in `permissions.allow`.
-
-Bare interactive Claude Code streams chat text before an external pre-display
-gate can fully approve it. Research experiments that require strict text-output
-gating should use the documented non-interactive wrapper/runtime described in
-the [individual kernel README](./consciousness-mcp/packages/individual-kernel-mcp/README.md).
-Ordinary interactive use remains compatibility mode for displayed chat text.
 
 Autonomous heartbeat operation is optional. Review
 [`autonomous-action.sample.sh`](./autonomous-action.sample.sh) and the
 privacy/boundary policies before enabling periodic observation or outward
 actions.
 
-## Privacy and Welfare
+## Privacy
 
 Cameras and microphones can capture other people. Obtain consent, keep boundary
 policies current, and disable autonomous capture where observation is
-inappropriate. The field runtime bounds sustained negative valence, supports
-pause/resume and reversible ablation, and leaves high-frequency spawning off by
-default.
-
-Mechanism indicators and self-reports both carry uncertainty. Technical
-documentation follows the repository's phenomenal claim policy and does not
-present the architecture as proof of consciousness.
+inappropriate.
 
 ## Related Project
 

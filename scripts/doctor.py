@@ -766,7 +766,7 @@ def run_live_checks(
             "--directory",
             str(repo_root),
             "--package",
-            "individual-kernel-mcp",
+            "sociality-mcp",
             "python",
             str(probe),
             "--config",

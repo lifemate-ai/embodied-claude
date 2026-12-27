@@ -28,18 +28,22 @@ person speaks again.
 `lift_boundary` withdraws a boundary. A rule without them is quoted in the
 result and left to judgement.
 
-The individual kernel is no longer connected by default. Its gate refused any
-write, shell command, or calendar entry that had not been announced with
-`propose_field_action`, and allowed one per turn step, so registering two
-calendar entries failed on the second. `boundary-hook` replaces it: nothing is
-announced, and only speech, posts, notifications, camera, and microphone calls
-are checked, against their actual input. The old hook also approved every tool
-it let through; the new one leaves that to Claude Code, so **a heartbeat needs
-its tools in `permissions.allow`**. Setup stops registering the
-`individual-kernel` server; the package and its tables stay.
-`compose_interaction_context` reads a committed field only when
-`require_committed_field` is set. Saying something the person just said is no
-longer refused as a repeated reminder.
+The individual kernel is removed. Its gate refused any write, shell command, or
+calendar entry that had not been announced with `propose_field_action`, and
+allowed one per turn step, so registering two calendar entries failed on the
+second. `boundary-hook` replaces it: nothing is announced, and only speech,
+posts, notifications, camera, and microphone calls are checked, against their
+actual input. The old hook also approved every tool it let through; the new one
+leaves that to Claude Code, so **a heartbeat needs its tools in
+`permissions.allow`**.
+
+`consciousness-mcp/`, its benchmark and design notes, `/consolidate`, the
+morning briefing, and the `[individual-kernel]` settings go with it. An existing
+`.mcp.json` still names the removed server: delete the `individual-kernel` entry
+or re-run setup with `--force`. Its tables in `social.db` are left untouched.
+
+Saying something the person just said is no longer refused as a repeated
+reminder.
 
 Repeating the same words in one session is recorded each time, timestamps with
 different offsets sort chronologically, daybooks use the policy timezone's

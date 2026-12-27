@@ -7,7 +7,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 MEMBERS = {
-    "consciousness-mcp/packages/individual-kernel-mcp": "individual-kernel-mcp",
     "desire-system": "desire-system",
     "memory-mcp": "memory-mcp",
     "sociality-mcp": "sociality-mcp",
@@ -48,7 +47,6 @@ def test_root_dependencies_install_only_the_core_runtime() -> None:
     }
     assert dependency_names == {
         "desire-system",
-        "individual-kernel-mcp",
         "memory-mcp",
         "sociality-mcp",
     }
@@ -235,10 +233,6 @@ def test_ci_uses_the_locked_root_workspace() -> None:
     ) in workflow
     assert (
         'uv run --project "$GITHUB_WORKSPACE" --directory '
-        "consciousness-mcp/packages/individual-kernel-mcp pytest -q"
-    ) in workflow
-    assert (
-        'uv run --project "$GITHUB_WORKSPACE" --directory '
         "sociality-mcp/packages/agent-grammar pytest -q"
     ) in workflow
 
@@ -261,23 +255,12 @@ def test_primary_docs_describe_the_single_workspace() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme_ja = (ROOT / "README-ja.md").read_text(encoding="utf-8")
     claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    consciousness = (ROOT / "consciousness-mcp" / "README.md").read_text(encoding="utf-8")
-    benchmark = (
-        ROOT / "benchmarks" / "phenomenal_candidate" / "README.md"
-    ).read_text(encoding="utf-8")
-    kernel = (
-        ROOT / "consciousness-mcp" / "packages" / "individual-kernel-mcp" / "README.md"
-    ).read_text(encoding="utf-8")
 
     assert "Python 3.13" in readme
     assert "Python 3.13" in readme_ja
     assert "single root `.venv`" in readme
     assert "単一の root `.venv`" in readme_ja
     assert "uv sync --extra dev" not in claude
-    assert "--package individual-kernel-mcp" in consciousness
-    assert "--package individual-kernel-mcp" in kernel
-    assert "python benchmarks/phenomenal_candidate/run.py" in consciousness
-    assert "python benchmarks/phenomenal_candidate/run.py" in benchmark
 
 
 def test_docs_bound_platform_and_global_memory_launch() -> None:

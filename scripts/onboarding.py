@@ -90,11 +90,6 @@ SERVER_SPECS = {
     "memory": ServerSpec("memory", "memory-mcp", "memory-mcp"),
     "desire-system": ServerSpec("desire-system", "desire-system", "desire-system"),
     "sociality": ServerSpec("sociality", "sociality-mcp", "sociality-mcp"),
-    "individual-kernel": ServerSpec(
-        "individual-kernel",
-        "individual-kernel-mcp",
-        "individual-kernel-mcp",
-    ),
     "usb-webcam": ServerSpec("usb-webcam", "usb-webcam-mcp", "usb-webcam-mcp"),
     "wifi-cam": ServerSpec("wifi-cam", "wifi-cam-mcp", "wifi-cam-mcp"),
     "tts": ServerSpec("tts", "tts-mcp", "tts-mcp"),

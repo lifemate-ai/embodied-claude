@@ -64,7 +64,6 @@ dependencies = [
   "memory-mcp",
   "desire-system",
   "sociality-mcp",
-  "individual-kernel-mcp",
 ]
 """
     )
@@ -190,8 +189,7 @@ def test_all_dry_run_lists_every_supported_server() -> None:
 
     assert result.returncode == 0, result.stderr
     config = json.loads(result.stdout)
-    # individual-kernel stays a known name but is no longer connected by setup.
-    assert set(config["mcpServers"]) == set(SERVER_SPECS) - {"individual-kernel"}
+    assert set(config["mcpServers"]) == set(SERVER_SPECS)
 
 
 def test_all_generates_values_that_are_visibly_fake() -> None:

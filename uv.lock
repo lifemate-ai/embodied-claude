@@ -8,7 +8,6 @@ members = [
     "boundary-mcp",
     "desire-system",
     "embodied-claude-workspace",
-    "individual-kernel-mcp",
     "interaction-orchestrator-mcp",
     "joint-attention-mcp",
     "memory-mcp",
@@ -653,7 +652,6 @@ version = "0.5.0"
 source = { virtual = "." }
 dependencies = [
     { name = "desire-system" },
-    { name = "individual-kernel-mcp" },
     { name = "memory-mcp" },
     { name = "sociality-mcp" },
 ]
@@ -696,6 +694,7 @@ x = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "agent-grammar" },
     { name = "freezegun" },
     { name = "jurigged" },
     { name = "mypy" },
@@ -707,7 +706,6 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "desire-system", editable = "desire-system" },
-    { name = "individual-kernel-mcp", editable = "consciousness-mcp/packages/individual-kernel-mcp" },
     { name = "memory-mcp", editable = "memory-mcp" },
     { name = "sociality-mcp", editable = "sociality-mcp" },
     { name = "system-temperature-mcp", marker = "extra == 'all'", editable = "system-temperature-mcp" },
@@ -729,6 +727,7 @@ provides-extras = ["camera-usb", "camera-tapo", "transcription-whisper", "transc
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "agent-grammar", editable = "sociality-mcp/packages/agent-grammar" },
     { name = "freezegun", specifier = ">=1.5.0" },
     { name = "jurigged", specifier = ">=0.6.0" },
     { name = "mypy", specifier = ">=1.19.1" },
@@ -978,40 +977,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/e4/06/b56dfa750b44e8615
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8a/db/55a262f3606bebcae07cc14095338471ad7c0bbcaa37707e6f0ee49725b7/importlib_resources-7.1.0-py3-none-any.whl", hash = "sha256:1bd7b48b4088eddb2cd16382150bb515af0bd2c70128194392725f82ad2c96a1", size = 37232, upload-time = "2026-04-12T16:36:08.219Z" },
 ]
-
-[[package]]
-name = "individual-kernel-mcp"
-version = "0.5.0"
-source = { editable = "consciousness-mcp/packages/individual-kernel-mcp" }
-dependencies = [
-    { name = "agent-grammar" },
-    { name = "boundary-mcp" },
-    { name = "interaction-orchestrator-mcp" },
-    { name = "mcp", extra = ["cli"] },
-    { name = "pydantic" },
-    { name = "social-core" },
-]
-
-[package.optional-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "agent-grammar", editable = "sociality-mcp/packages/agent-grammar" },
-    { name = "boundary-mcp", editable = "sociality-mcp/packages/boundary-mcp" },
-    { name = "interaction-orchestrator-mcp", editable = "sociality-mcp/packages/interaction-orchestrator-mcp" },
-    { name = "mcp", extras = ["cli"], specifier = ">=1.26.0" },
-    { name = "pydantic", specifier = ">=2.7.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.3.0" },
-    { name = "social-core", editable = "sociality-mcp/packages/social-core" },
-]
-provides-extras = ["dev"]
 
 [[package]]
 name = "iniconfig"

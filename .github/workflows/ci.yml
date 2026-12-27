@@ -43,7 +43,6 @@ jobs:
           uv run --project "$GITHUB_WORKSPACE" --directory desire-system pytest -q
           uv run --project "$GITHUB_WORKSPACE" --directory system-temperature-mcp pytest -q
           uv run --project "$GITHUB_WORKSPACE" --directory x-mcp pytest -q
-          uv run --project "$GITHUB_WORKSPACE" --directory consciousness-mcp/packages/individual-kernel-mcp pytest -q
           uv run --project "$GITHUB_WORKSPACE" --directory sociality-mcp pytest -q
           uv run --project "$GITHUB_WORKSPACE" --directory sociality-mcp/packages/agent-grammar pytest -q
           uv run --project "$GITHUB_WORKSPACE" --directory sociality-mcp/packages/boundary-mcp pytest -q
@@ -91,7 +90,6 @@ jobs:
           tests/test_platform_launchers.py
           tests/test_doctor_cli.py
           tests/test_mcp_probe.py
-          consciousness-mcp/packages/individual-kernel-mcp/tests/test_hook_cli.py
           sociality-mcp/packages/boundary-mcp/tests/test_hook.py
           memory-mcp/tests/test_embedding_warmup.py
           -q

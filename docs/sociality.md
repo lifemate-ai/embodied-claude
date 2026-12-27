@@ -111,8 +111,6 @@ fabricate daybook entries afterward.
   same related event IDs. Do not repeat the outward response.
 - Interpretation recording failed: retry the record; do not silently weaken the
   next plan.
-- Tool result changed available evidence: refresh the enacted field before
-  another outward action.
 
 ## Tool Reference
 

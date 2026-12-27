@@ -47,7 +47,7 @@ def test_enable_list_merges_without_clobbering_other_keys(tmp_path: Path) -> Non
         json.dumps(
             {
                 "permissions": {"allow": ["mcp__memory__recall"]},
-                "enabledMcpjsonServers": ["individual-kernel", "stale-server"],
+                "enabledMcpjsonServers": ["removed-server", "stale-server"],
             }
         ),
         encoding="utf-8",
@@ -83,8 +83,7 @@ def test_enable_list_refuses_to_overwrite_unreadable_settings(tmp_path: Path) ->
 def _fixture_workspace(root: Path) -> None:
     (root / "pyproject.toml").write_text(
         '[project]\nname = "fixture"\nversion = "0.1.0"\n'
-        'dependencies = ["memory-mcp", "desire-system", "sociality-mcp", '
-        '"individual-kernel-mcp"]\n'
+        'dependencies = ["memory-mcp", "desire-system", "sociality-mcp"]\n'
     )
     (root / "uv.lock").write_text("version = 1\n")
     policy = root / "examples" / "configs" / "socialPolicy.example.toml"

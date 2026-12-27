@@ -247,11 +247,6 @@ orchestration 層。従来の social-state / relationship / self-narrative / bou
 | `compose_private_letter` | payload | 朝の手紙的な letter を保存（本文は Claude が書く）。後で共有するかは visibility で制御 |
 | `get_agent_state` | person_id? | compose より軽量。欲求、最近の experience、active arcs のみ返す。introspection 用 |
 
-### individual-kernel-mcp（既定では未接続）
-
-`consciousness-mcp/packages/individual-kernel-mcp/` に実験用コードとして残っているが、
-hooks にも `.mcp.json` の既定構成にも繋がっていない。書き込みや予定の登録に事前の宣言は不要。
-
 ### boundary-hook（人に影響する操作の確認）
 
 `.claude/settings.json` の hooks から自動で動く。発話・投稿・通知・カメラ・マイクの tool だけを、

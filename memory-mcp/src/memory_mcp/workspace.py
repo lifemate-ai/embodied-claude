@@ -10,9 +10,6 @@ Phase 2.2 extends the original winner-take-all selection with:
 
 The legacy select_workspace_candidates() signature is preserved as a thin
 wrapper — existing callers in store.py keep working unchanged.
-
-See consciousness-mcp/AGENTS.md for vocabulary discipline (functional
-language only in technical artifacts).
 """
 
 from __future__ import annotations
