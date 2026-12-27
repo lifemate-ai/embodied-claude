@@ -15,7 +15,6 @@ CORE_SERVER_NAMES = (
     "memory",
     "desire-system",
     "sociality",
-    "individual-kernel",
 )
 
 
@@ -91,11 +90,6 @@ SERVER_SPECS = {
     "memory": ServerSpec("memory", "memory-mcp", "memory-mcp"),
     "desire-system": ServerSpec("desire-system", "desire-system", "desire-system"),
     "sociality": ServerSpec("sociality", "sociality-mcp", "sociality-mcp"),
-    "individual-kernel": ServerSpec(
-        "individual-kernel",
-        "individual-kernel-mcp",
-        "individual-kernel-mcp",
-    ),
     "usb-webcam": ServerSpec("usb-webcam", "usb-webcam-mcp", "usb-webcam-mcp"),
     "wifi-cam": ServerSpec("wifi-cam", "wifi-cam-mcp", "wifi-cam-mcp"),
     "tts": ServerSpec("tts", "tts-mcp", "tts-mcp"),
@@ -128,7 +122,6 @@ ATLASCLOUD_OPTIONAL_ENVIRONMENT = (
 # a server's env block overrides the inherited environment, so writing the
 # default here would pin it and silently defeat a later SOCIAL_DB_PATH=... in
 # the parent process. They are emitted only when the operator has set them.
-INDIVIDUAL_KERNEL_OPTIONAL_ENVIRONMENT = ("SOCIAL_DB_PATH", "MEMORY_DB_PATH")
 X_REQUIRED_ENVIRONMENT = (
     "XAI_API_KEY",
     "X_CONSUMER_KEY",
@@ -326,17 +319,6 @@ def build_mcp_config(
                 **_selected_environment(
                     environment, (), RELATIONSHIP_OPTIONAL_ENVIRONMENT
                 ),
-            }
-        ),
-        "individual-kernel": SERVER_SPECS["individual-kernel"].command(
-            {
-                **_selected_environment(
-                    environment,
-                    (),
-                    INDIVIDUAL_KERNEL_OPTIONAL_ENVIRONMENT,
-                ),
-                **persona_environment,
-                **quiet_hours_environment,
             }
         ),
     }

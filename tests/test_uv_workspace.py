@@ -7,7 +7,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 MEMBERS = {
-    "consciousness-mcp/packages/individual-kernel-mcp": "individual-kernel-mcp",
     "desire-system": "desire-system",
     "memory-mcp": "memory-mcp",
     "sociality-mcp": "sociality-mcp",
@@ -48,7 +47,6 @@ def test_root_dependencies_install_only_the_core_runtime() -> None:
     }
     assert dependency_names == {
         "desire-system",
-        "individual-kernel-mcp",
         "memory-mcp",
         "sociality-mcp",
     }
@@ -133,7 +131,6 @@ def test_mcp_example_runs_python_servers_from_workspace_packages() -> None:
         "desire-system": ("desire-system", "desire-system"),
         "memory": ("memory-mcp", "memory-mcp"),
         "sociality": ("sociality-mcp", "sociality-mcp"),
-        "individual-kernel": ("individual-kernel-mcp", "individual-kernel-mcp"),
     }
 
     servers = config["mcpServers"]
@@ -148,7 +145,7 @@ def test_mcp_example_runs_python_servers_from_workspace_packages() -> None:
         ]
 
 
-def test_efpf_hooks_run_from_the_root_workspace() -> None:
+def test_boundary_hooks_run_from_the_root_workspace() -> None:
     for settings_path in (
         ROOT / ".claude" / "settings.json",
         ROOT / ".claude" / "settings.example.json",
@@ -159,8 +156,6 @@ def test_efpf_hooks_run_from_the_root_workspace() -> None:
             for entries in config["hooks"].values()
             for entry in entries
             for hook in entry["hooks"]
-            if "efpf-hook" in hook["command"]
-            or "efpf-hook" in hook.get("args", [])
         ]
         assert hooks
         for hook in hooks:
@@ -170,9 +165,9 @@ def test_efpf_hooks_run_from_the_root_workspace() -> None:
                 "--directory",
                 "${CLAUDE_PROJECT_DIR}",
                 "--package",
-                "individual-kernel-mcp",
+                "boundary-mcp",
             ]
-            assert hook["args"][5] == "efpf-hook"
+            assert hook["args"][5] == "boundary-hook"
             assert "$CLAUDE_PROJECT_DIR" not in json.dumps(hook)
 
 
@@ -188,19 +183,59 @@ def test_core_hook_settings_do_not_require_posix_shell_scripts() -> None:
     assert all(".sh" not in json.dumps(hook) for hook in hooks)
 
 
-def test_post_tool_hooks_match_every_shell_the_gate_can_refuse() -> None:
-    """PreToolUse carries no matcher, so it gates every tool. PostToolUse does.
+def test_the_hook_matcher_covers_exactly_the_tools_the_gate_checks() -> None:
+    """A checked tool the matcher misses goes unchecked; an extra one costs a process."""
+    from boundary_mcp.hook import classify
 
-    A tool the gate can refuse but the post hooks never see would leave its
-    intention pending, and the one-outward-action bottleneck then blocks the
-    next one. The two lists have to name the same tools.
-    """
+    checked = (
+        "mcp__tts__say",
+        "mcp__x-mcp__post_tweet",
+        "mcp__phone__notify_user",
+        "mcp__wifi-cam__look_left",
+        "mcp__wifi-cam__both_eyes_look_up",
+        "mcp__wifi-cam__camera_go_to_preset",
+        "mcp__wifi-cam__see_both",
+        "mcp__wifi-cam__listen",
+        "mcp__usb-webcam__see",
+    )
+    unchecked = (
+        "Write",
+        "Edit",
+        "Bash",
+        "mcp__Google_Calendar__create_event",
+        "mcp__Google_Calendar__update_event",
+        "mcp__memory__remember",
+        "mcp__sociality__create_commitment",
+        "mcp__sociality__review_social_post",
+        "mcp__x-mcp__get_user_tweets",
+    )
     for name in (".claude/settings.json", ".claude/settings.example.json"):
         config = json.loads((ROOT / name).read_text(encoding="utf-8"))
-        for event in ("PostToolUse", "PostToolUseFailure"):
-            for entry in config["hooks"][event]:
-                for tool in ("Write", "Edit", "Bash", "PowerShell"):
-                    assert tool in entry["matcher"], (name, event, tool)
+        (entry,) = config["hooks"]["PreToolUse"]
+        for tool in checked:
+            assert re.search(entry["matcher"], tool), (name, tool)
+            assert classify(tool, {})[0], tool
+        for tool in unchecked:
+            assert not re.search(entry["matcher"], tool), (name, tool)
+            assert not classify(tool, {})[0], tool
+
+
+def test_heartbeat_permissions_leave_out_what_a_person_should_confirm() -> None:
+    held_back = {
+        "mcp__memory__delete_memory",
+        "mcp__sociality__record_consent",
+        "mcp__sociality__lift_boundary",
+        "mcp__x-mcp__post_tweet",
+        "mcp__x-mcp__delete_tweet",
+    }
+    for name in (".claude/settings.json", ".claude/settings.example.json"):
+        config = json.loads((ROOT / name).read_text(encoding="utf-8"))
+        allow = config["permissions"]["allow"]
+        assert {"mcp__memory__recall", "mcp__tts__say", "mcp__wifi-cam__see"} <= set(allow)
+        assert not held_back & set(allow)
+        # A bare server name or wildcard would let the held-back tools in.
+        assert all(re.fullmatch(r"mcp__[\w-]+__\w+", r) for r in allow if r.startswith("mcp__"))
+        assert not any(rule.startswith(("Bash", "Write", "PowerShell")) for rule in allow)
 
 
 def test_ci_uses_the_locked_root_workspace() -> None:
@@ -213,10 +248,6 @@ def test_ci_uses_the_locked_root_workspace() -> None:
     assert "uv lock --check" in workflow
     assert (
         'uv run --project "$GITHUB_WORKSPACE" --directory memory-mcp pytest -q'
-    ) in workflow
-    assert (
-        'uv run --project "$GITHUB_WORKSPACE" --directory '
-        "consciousness-mcp/packages/individual-kernel-mcp pytest -q"
     ) in workflow
     assert (
         'uv run --project "$GITHUB_WORKSPACE" --directory '
@@ -242,23 +273,12 @@ def test_primary_docs_describe_the_single_workspace() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme_ja = (ROOT / "README-ja.md").read_text(encoding="utf-8")
     claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-    consciousness = (ROOT / "consciousness-mcp" / "README.md").read_text(encoding="utf-8")
-    benchmark = (
-        ROOT / "benchmarks" / "phenomenal_candidate" / "README.md"
-    ).read_text(encoding="utf-8")
-    kernel = (
-        ROOT / "consciousness-mcp" / "packages" / "individual-kernel-mcp" / "README.md"
-    ).read_text(encoding="utf-8")
 
     assert "Python 3.13" in readme
     assert "Python 3.13" in readme_ja
     assert "single root `.venv`" in readme
     assert "単一の root `.venv`" in readme_ja
     assert "uv sync --extra dev" not in claude
-    assert "--package individual-kernel-mcp" in consciousness
-    assert "--package individual-kernel-mcp" in kernel
-    assert "python benchmarks/phenomenal_candidate/run.py" in consciousness
-    assert "python benchmarks/phenomenal_candidate/run.py" in benchmark
 
 
 def test_docs_bound_platform_and_global_memory_launch() -> None:

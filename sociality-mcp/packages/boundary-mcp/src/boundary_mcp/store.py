@@ -329,6 +329,9 @@ class BoundaryStore:
         events = self.events.fetch_events(person_id=person_id, since=since, limit=50)
         normalized = topic.lower()
         for event in events:
+            # Answering in the person's own words is not repeating a reminder.
+            if event.kind not in {"touchpoint", "agent_utterance"}:
+                continue
             payload_text = json.dumps(event.payload_json, ensure_ascii=False).lower()
             if normalized and normalized in payload_text:
                 return True

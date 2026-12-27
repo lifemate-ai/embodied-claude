@@ -14,15 +14,6 @@
     "sociality": {
       "command": "uv",
       "args": ["run", "--package", "sociality-mcp", "sociality-mcp"]
-    },
-    "individual-kernel": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--package",
-        "individual-kernel-mcp",
-        "individual-kernel-mcp"
-      ]
     }
   }
 }
