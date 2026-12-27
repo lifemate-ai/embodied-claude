@@ -184,7 +184,7 @@ def test_doctor_is_satisfied_by_a_complete_list_or_enable_all(tmp_path: Path) ->
     assert result.status is CheckStatus.OK
 
 
-# --- 2. memory store read by individual-kernel (#174) ----------------------
+# --- 2. memory store read by sociality (#174) ------------------------------
 
 
 def test_doctor_warns_when_the_memory_store_is_absent(tmp_path: Path) -> None:

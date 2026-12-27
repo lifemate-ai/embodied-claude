@@ -92,6 +92,7 @@ jobs:
           tests/test_doctor_cli.py
           tests/test_mcp_probe.py
           consciousness-mcp/packages/individual-kernel-mcp/tests/test_hook_cli.py
+          sociality-mcp/packages/boundary-mcp/tests/test_hook.py
           memory-mcp/tests/test_embedding_warmup.py
           -q
 

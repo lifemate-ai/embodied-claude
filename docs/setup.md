@@ -54,21 +54,17 @@ Core contains:
 | `memory` | Persistent recall and associations |
 | `desire-system` | Bounded needs and homeostatic state |
 | `sociality` | People, relationships, boundaries, and interaction context |
-| `individual-kernel` | Enacted field runtime, action gate, and diagnostics |
 
-### Run setup before opening the repository in Claude Code
+### The committed hooks
 
 The repository ships `.claude/settings.json`, whose hooks are active in any
 Claude Code session opened at the repository root as soon as `uv` is on PATH.
-The PreToolUse hook fails closed: with no registered intention it denies
-`Write`, `Edit`, and any `Bash` command that changes state. The only way to
-register an intention is `propose_field_action`, a tool of the
-`individual-kernel` MCP server, and that server is wired up by the gitignored
-`.mcp.json` that setup generates. A checkout that has not run setup therefore
-cannot write and cannot unlock writing from inside the session. The deny reason
-says so and names `./scripts/setup.sh`; the doctor reports the same state as
-`hooks:gate`. Run setup first, then start (or restart) Claude Code. To read the
-code without running setup, open a different directory as the project root.
+They record what the person says, continue a heartbeat that asked to continue,
+and check speech, posts, notifications, camera, and microphone calls against
+`socialPolicy.toml` and recorded boundaries. File edits, shell commands,
+calendar entries, and every other tool are left to Claude Code's own
+permissions. The hooks deny but never approve, so a headless run needs its
+tools listed in `permissions.allow`.
 
 The hooks run `uv run --directory ${CLAUDE_PROJECT_DIR} ...`. If they fire with
 a project root that is not this repository -- for example when settings were
@@ -327,13 +323,13 @@ the generated `.mcp.json` when they are set in the environment it runs under.
 | Variable | Default | Used by |
 | --- | --- | --- |
 | `COMPANION_NAME` | `あなた` | memory (`person` default of `tom` / `joint_attention`), desire-system (`miss_companion` label) |
-| `COMPANION_ID` | `companion` | sociality / interaction-orchestrator (`person_id` default and the primary-companion response contract), individual-kernel hooks |
+| `COMPANION_ID` | `companion` | sociality / interaction-orchestrator (`person_id` default and the primary-companion response contract), boundary hooks |
 | `SELF_NAME` | `自分` (desire-system) / `This agent` (self-narrative summary) | desire-system `identity_coherence`, sociality `get_self_summary` |
 | `SELF_PRONOUN` | `自分` | desire-system `identity_coherence` |
 | `SYSTEM_TEMPERATURE_TONE` | `neutral` | system-temperature phrasing (`neutral` or `kansai`) |
 | `SYSTEM_TEMPERATURE_TIMEZONE` | `Asia/Tokyo` | system-temperature `get_current_time` |
 | `RELATIONSHIP_TONE` | `neutral` | sociality `suggest_followup` phrasing (`neutral` or `kansai`); `intent` / `topic` are returned whatever the tone |
-| `DESIRE_TIMEZONE` | `Asia/Tokyo` | desire-system and individual-kernel allostatic quiet hours (IANA name or `+09:00`) |
+| `DESIRE_TIMEZONE` | `Asia/Tokyo` | desire-system quiet hours (IANA name or `+09:00`) |
 | `DESIRE_NIGHT_START` / `DESIRE_NIGHT_END` | `0` / `5` | night band `[start, end)`; `end < start` wraps past midnight |
 | `DESIRE_DAWN_END` | `7` | dawn band `[NIGHT_END, DAWN_END)` |
 
@@ -387,29 +383,11 @@ Setup does not merge unknown custom MCP servers into the generated profile.
 Keep a manual copy or re-add custom entries after generation. The doctor
 reports unknown entries as warnings and does not modify them.
 
-### Adding a server: the tool's name decides whether it is gated
+### Adding a server that speaks, posts, or watches
 
-`is_external_tool` (`individual_kernel_mcp/agency.py`) classifies every
-`mcp__`-prefixed call as an outward act **unless the name contains one of a
-small set of read-only fragments** -- `__get_`, `__query_`, `__list_`,
-`__search_`, `__read_`, `__see`, `__capture`, and a few more. An outward act
-needs a matching `propose_field_action` before the PreToolUse hook will allow
-it.
-
-The classifier receives the tool name and its input, and nothing else. A server
-that declares `ToolAnnotations(readOnlyHint=True)` is not consulted: the
-annotation cannot reach the function, so the **name** has to carry it.
-
-The failure is quiet and points the wrong way. A tool that changes nothing --
-the one worth calling freely, right before acting -- is the one that gets
-gated, because naming it symmetrically with its neighbours (`x_state` beside
-`x_move`, `x_click`) puts it on the outward side. Renaming it `get_x_state` is
-enough.
-
-Defaulting unknown names to outward is the safe direction, and it is why this
-is a naming note rather than a bug. But it is only discoverable by reading
-`agency.py` or by measuring, so: check your tool names against that list before
-wiring a new server in.
+The hook checks a tool only if its name matches the `PreToolUse` matcher in
+`.claude/settings.json` and `PERSON_FACING_TOOLS` in `boundary_mcp/hook.py`.
+Add a new person-facing tool to both. Any other tool needs nothing.
 
 ### `env` blocks override the inherited environment
 
@@ -426,7 +404,7 @@ environment it runs in; otherwise the servers fall back to their code defaults
 Claude Code loads project `.mcp.json` servers only after they have been
 approved once, and `claude -p` has no way to ask. Unapproved servers are skipped
 without a message, so an autonomous heartbeat can start with no memory, no
-sociality and no kernel and log a normal-looking run. Editing `.mcp.json`
+sociality and log a normal-looking run. Editing `.mcp.json`
 resets the approval, so adding a camera later puts every server back to
 pending.
 
@@ -435,7 +413,7 @@ the repository:
 
 ```json
 // .claude/settings.local.json
-{ "enabledMcpjsonServers": ["memory", "desire-system", "sociality", "individual-kernel"] }
+{ "enabledMcpjsonServers": ["memory", "desire-system", "sociality"] }
 ```
 
 Other keys in that file (for example `permissions.allow`, which
@@ -508,8 +486,8 @@ servers, connect to hardware, or use the network. It verifies:
 - optional `ffmpeg`, `mpv`, or `ffplay`
 - every `.mcp.json` server is enabled for headless runs (see above)
 - the memory store (`MEMORY_DB_PATH`, default `~/.claude/memories/memory.db`)
-  is readable. `individual-kernel` reads memory candidates for each tick
-  straight from it and commits the field without them when it cannot.
+  is readable. `sociality` reads memory candidates straight from it and
+  goes on without them when it cannot.
   memory-mcp creates the file the first time it starts, so this is a warning
   until then.
 - `SOUL.md`, `TODO.md`, `ROUTINES.md` for the autonomous prompt (a warning
@@ -534,7 +512,7 @@ claude
 Then:
 
 1. Run `/mcp`.
-2. Confirm `memory`, `desire-system`, `sociality`, and `individual-kernel`.
+2. Confirm `memory`, `desire-system`, and `sociality`.
 3. Ask Claude to remember a short fact.
 4. Ask for that fact in a later turn.
 
@@ -559,18 +537,12 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 
 Open a new terminal and rerun setup.
 
-### Every write is denied right after cloning
+### Speech, a post, or the camera is denied
 
-The deny reason begins with `individual-kernel MCP server is not configured for
-this project` and ends with the runtime's own verdict. Read-only tools still
-pass. Run `./scripts/setup.sh` (or `scripts\setup.cmd`), then restart Claude
-Code; see [Run setup before opening the repository in Claude
-Code](#run-setup-before-opening-the-repository-in-claude-code).
-
-A deny that reads `EFPF hook received no/invalid JSON on stdin; failing
-closed` means the hook ran but no payload reached it. When driving the hook by
-hand, PowerShell `'{json}' | uv run ...` can drop stdin; use Git Bash, or
-`cmd /c "... < file"`.
+The reason names the rule: quiet hours, a privacy zone, a posting rule, or a
+recorded boundary. Edit `socialPolicy.toml`, or use `lift_boundary` once the
+person has withdrawn it. `boundary check could not run` means the hook itself
+failed; the rest of the message says why.
 
 ### A Core server is disconnected
 

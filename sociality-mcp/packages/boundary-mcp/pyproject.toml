@@ -25,6 +25,7 @@ dev = [
 
 [project.scripts]
 boundary-mcp = "boundary_mcp.server:main"
+boundary-hook = "boundary_mcp.hook:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/boundary_mcp"]

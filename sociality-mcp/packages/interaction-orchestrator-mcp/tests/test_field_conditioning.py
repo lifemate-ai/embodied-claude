@@ -137,3 +137,12 @@ def test_committed_focus_changes_memory_selection_and_plan_provenance(stores):
         PlanResponseInput(interaction_context=context, user_text="same raw input")
     )
     assert plan.source_field_id == "field_conditioning"
+
+
+def test_a_field_left_in_the_database_is_not_presented_as_current(stores):
+    _seed_committed_field(stores)
+
+    context = _compose(stores, ComposeInteractionContextInput(user_text="same raw input"))
+
+    assert context.current_field_id is None
+    assert "camera room focus" not in context.compact_prompt_block

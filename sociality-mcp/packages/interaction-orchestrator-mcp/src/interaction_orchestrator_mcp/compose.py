@@ -51,7 +51,11 @@ def compose_interaction_context(
     ts = utc_now()
     local = local_view(ts, policy_timezone)
     local_time_text = local.isoformat(timespec="seconds")
-    current_field = _load_current_field(orchestrator_store)
+    # Only on request: nothing refreshes the field by default, so a stored one is
+    # whatever was current when the individual kernel last ran.
+    current_field = (
+        _load_current_field(orchestrator_store) if payload.require_committed_field else None
+    )
     if payload.require_committed_field and current_field is None:
         raise RuntimeError(
             "high-level interaction planning requires a committed field in strict mode"
@@ -459,13 +463,13 @@ def _build_prompt_summary(
     field_text = (
         f"Committed field: {current_field.get('field_id')} "
         f"focus={current_field.get('focal_content_ref')} "
-        f"mode={current_field.get('reality_mode')}."
+        f"mode={current_field.get('reality_mode')}. "
         if current_field
-        else "Committed field unavailable; compatibility mode."
+        else ""
     )
     return (
         f"Now {local_time} • {who} seems {availability}, {activity}, phase={phase}. "
-        f"{desire_text} {open_loop_text} {commitment_text} {quiet_text} {memory_text} {field_text} "
+        f"{desire_text} {open_loop_text} {commitment_text} {quiet_text} {memory_text} {field_text}"
         f"Recent agent experiences: {len(agent_state.recent_experiences)}; "
         f"interpretation_shifts so far: {agent_state.interpretation_shifts}."
     ).strip()

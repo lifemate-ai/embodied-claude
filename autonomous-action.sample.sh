@@ -430,9 +430,9 @@ if [ "$DRY_RUN" = true ]; then
   # 標準出力にも出す
   cat "$LOG_FILE"
 else
-  # UserPromptSubmit sees HEARTBEAT=1 and runs the EFPF begin/competition/commit
-  # path before Claude receives the autonomous prompt. All outward tools are
-  # subsequently checked by the PreToolUse intention gate.
+  # HEARTBEAT=1 keeps this prompt out of the log of what the person said and
+  # lets the Stop hook continue a turn that ended with [CONTINUE: ...].
+  # The hooks never approve a tool; list what may run in permissions.allow.
   export HEARTBEAT=1
   SESSION_FILE="$SCRIPT_DIR/heartbeat-session-id"
 

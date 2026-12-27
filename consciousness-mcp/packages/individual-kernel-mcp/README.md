@@ -5,6 +5,11 @@ phenomenal-like causal architecture. See
 [`../../README.md`](../../README.md) for the architecture, claim policy,
 runtime modes, welfare interlocks, and limitations.
 
+> **Not connected by default.** Setup no longer registers this server and the
+> repository's hooks no longer call `efpf-hook`; `boundary-hook` checks
+> person-facing tools instead. The hook wiring described below has to be added
+> by hand for experiments.
+
 ## MCP Surface
 
 The automatic path is Claude Code hooks and heartbeat integration. These MCP

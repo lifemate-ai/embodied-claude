@@ -37,7 +37,6 @@ CORE_SERVERS = {
     "memory",
     "desire-system",
     "sociality",
-    "individual-kernel",
 }
 
 
@@ -112,7 +111,6 @@ def test_core_profile_has_exactly_the_hardware_free_servers() -> None:
     # An env block overrides the inherited environment, so pinning the code
     # defaults here would make a later SOCIAL_DB_PATH=... in the parent
     # process a no-op (#140). Nothing is written unless the operator set it.
-    assert "env" not in config["mcpServers"]["individual-kernel"]
     assert "env" not in config["mcpServers"]["sociality"]
     assert "MEMORY_DB_PATH" not in config["mcpServers"]["memory"]["env"]
 
@@ -132,8 +130,7 @@ def test_state_overrides_are_pinned_only_when_the_operator_set_them() -> None:
         "MEMORY_DB_PATH": "/srv/staging/memory.db",
     }
     # Every reader of a value gets the same pin, so they cannot disagree:
-    # memory-mcp writes the store, sociality and individual-kernel read it.
-    assert servers["individual-kernel"]["env"] == pinned
+    # memory-mcp writes the store, sociality reads it.
     assert servers["sociality"]["env"] == pinned
     assert servers["memory"]["env"]["MEMORY_DB_PATH"] == "/srv/staging/memory.db"
 
@@ -171,11 +168,9 @@ def test_persona_environment_is_passed_through_only_when_set() -> None:
     assert servers["sociality"]["env"]["COMPANION_ID"] == "kouta"
     # suggest_followup runs inside the sociality server (#173).
     assert servers["sociality"]["env"]["RELATIONSHIP_TONE"] == "neutral"
-    assert servers["individual-kernel"]["env"]["COMPANION_ID"] == "kouta"
-    assert servers["individual-kernel"]["env"]["DESIRE_NIGHT_START"] == "22"
     # #140: nothing is pinned any more; SOCIAL_DB_PATH appears only when the
     # operator set it, and this environment does not.
-    assert "SOCIAL_DB_PATH" not in servers["individual-kernel"]["env"]
+    assert "SOCIAL_DB_PATH" not in servers["sociality"]["env"]
     assert servers["system-temperature"]["env"] == {"SYSTEM_TEMPERATURE_TONE": "kansai"}
     for server in servers.values():
         assert "UNRELATED" not in server.get("env", {})
@@ -202,7 +197,6 @@ def test_generated_servers_use_root_workspace_entrypoints() -> None:
         "memory": ("memory-mcp", "memory-mcp"),
         "desire-system": ("desire-system", "desire-system"),
         "sociality": ("sociality-mcp", "sociality-mcp"),
-        "individual-kernel": ("individual-kernel-mcp", "individual-kernel-mcp"),
         "usb-webcam": ("usb-webcam-mcp", "usb-webcam-mcp"),
         "tts": ("tts-mcp", "tts-mcp"),
         "x-mcp": ("x-mcp", "x-mcp"),

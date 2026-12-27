@@ -6,6 +6,9 @@ description: Run the sleep-consolidation glue manually. Quiet-hours-gated by def
 
 Phase 2.1 hook into `individual-kernel-mcp.sleep_consolidate`.
 
+This needs the optional `individual-kernel` MCP server. Setup no longer
+registers it; without it, use memory-mcp's `consolidate_memories` instead.
+
 ## When to use this
 
 - **Manually trigger an off-cycle briefing**: e.g. you just had a long

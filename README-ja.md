@@ -34,24 +34,20 @@ cd embodied-claude
 scripts\setup.cmd --profile core --non-interactive
 ```
 
-Core profile には camera、API key、追加 hardware は不要です。次の4つを設定します。
+Core profile には camera、API key、追加 hardware は不要です。次の3つを設定します。
 
 - `memory`: session をまたぐ長期記憶
 - `desire-system`: bound された欲求と homeostasis
 - `sociality`: 人、関係、境界、interaction context
-- `individual-kernel`: Enacted First-Person Field runtime と diagnostics
 
-Claude Code を起動する前に setup を実行してください。リポジトリには
-`.claude/settings.json` が同梱されており、`uv` が PATH にあるだけでその hook が
-有効になります。setup が `.mcp.json` を書くまでは、リポジトリ直下を project root
-にした session での書き込みはすべて拒否され、拒否理由が setup を指し示します。
-詳細は [docs/setup.md](docs/setup.md#run-setup-before-opening-the-repository-in-claude-code)
-を参照してください。
+`.claude/settings.json` の hooks が、発話・投稿・通知・カメラ・マイクの操作を
+境界 policy と照合します。詳細は
+[docs/setup.md](docs/setup.md#the-committed-hooks) を参照してください。
 
 ## 動作確認
 
 1. この repository で `claude` を起動します。
-2. `/mcp` を実行し、Core の4 server が接続済みか確認します。
+2. `/mcp` を実行し、Core の3 server が接続済みか確認します。
 3. `セットアップ確認用の言葉は「灯り」だと覚えて` と頼みます。
 4. 後の turn で `セットアップ確認用の言葉は何だった？` と聞きます。
 
@@ -122,16 +118,15 @@ user prompt / heartbeat / tool result
                   |
            Claude Code hooks
                   |
-      begin -> compete -> commit field
-                  |
    memory + needs + sociality + self model
                   |
-       one intention -> action gate
+         plan -> act -> record
                   |
-       outcome -> mismatch -> next field
+  boundary check on speech, posts, and senses
 ```
 
-Enacted First-Person Field（EFPF）runtime は、owner ごとにひとつの typed な
+Enacted First-Person Field（EFPF）runtime は任意の実験機能で、setup は接続しません。
+動かした場合は、owner ごとにひとつの typed な
 自己―世界状態を commit し、memory 選択、attention/precision、prediction、
 interaction planning、action gating の upstream input として使います。tool result
 から prediction error と暫定的 agency を更新し、次の field を commit します。
@@ -163,7 +158,7 @@ phenomenal-like causal architecture です。検査可能な因果条件を実�
 | [`tts-mcp/`](./tts-mcp/) | VOICEVOX と ElevenLabs の統合音声 |
 | [`system-temperature-mcp/`](./system-temperature-mcp/) | 時刻、resource、temperature signal |
 | [`x-mcp/`](./x-mcp/) | X 検索、投稿、返信、削除 |
-| [`.claude/`](./.claude/) | EFPF lifecycle の自動 hooks |
+| [`.claude/`](./.claude/) | 発話の記録、境界の確認、heartbeat 継続の hooks |
 | [`scripts/`](./scripts/) | guided setup、doctor、seed、maintenance |
 
 Python package はすべてひとつの uv workspace に属します。sync は repository
@@ -207,9 +202,9 @@ package の test と lint も同じ root environment から実行します。sub
 
 ## Autonomous runtime と strict runtime
 
-Claude Code hooks は session、prompt、tool、batch、stop event の前後で field を
-自動生成・更新します。outward MCP action には、speech、social post、camera
-movement、その他 side effect を含む gate がかかります。
+Claude Code hooks は、発話、投稿、通知、カメラ、マイクの操作を確認します。
+tool を許可することはないので、heartbeat で使う tool は `permissions.allow` に
+列挙してください。
 
 bare interactive Claude Code の chat text は、完全な external pre-display gate
 より先に stream されます。text output まで strict に gate する研究実験では、

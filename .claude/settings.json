@@ -1,25 +1,5 @@
 {
   "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--directory",
-              "${CLAUDE_PROJECT_DIR}",
-              "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
-              "session-start"
-            ],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
     "UserPromptSubmit": [
       {
         "hooks": [
@@ -31,8 +11,8 @@
               "--directory",
               "${CLAUDE_PROJECT_DIR}",
               "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
+              "boundary-mcp",
+              "boundary-hook",
               "user-prompt-submit"
             ],
             "timeout": 10
@@ -42,6 +22,7 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "mcp__.*__(say|speak|post_(tweet|text|image|video)|tweet|repost|(notify|nudge)(_.*)?|((right_eye|both_eyes)_)?look_.*|camera_go_to_preset|align_eyes|see(_right|_both)?|listen)$",
         "hooks": [
           {
             "type": "command",
@@ -51,71 +32,9 @@
               "--directory",
               "${CLAUDE_PROJECT_DIR}",
               "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
+              "boundary-mcp",
+              "boundary-hook",
               "pre-tool-use"
-            ],
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Write|Edit|NotebookEdit|Bash|PowerShell|mcp__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--directory",
-              "${CLAUDE_PROJECT_DIR}",
-              "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
-              "post-tool-use"
-            ],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Write|Edit|NotebookEdit|Bash|PowerShell|mcp__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--directory",
-              "${CLAUDE_PROJECT_DIR}",
-              "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
-              "post-tool-use-failure"
-            ],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolBatch": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--directory",
-              "${CLAUDE_PROJECT_DIR}",
-              "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
-              "post-tool-batch"
             ],
             "timeout": 10
           }
@@ -133,29 +52,9 @@
               "--directory",
               "${CLAUDE_PROJECT_DIR}",
               "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
+              "boundary-mcp",
+              "boundary-hook",
               "stop"
-            ],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--directory",
-              "${CLAUDE_PROJECT_DIR}",
-              "--package",
-              "individual-kernel-mcp",
-              "efpf-hook",
-              "stop-failure"
             ],
             "timeout": 10
           }

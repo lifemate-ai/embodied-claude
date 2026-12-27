@@ -40,19 +40,15 @@ The Core profile needs no camera, API key, or other hardware. It configures:
 - `memory`: long-term recall across sessions
 - `desire-system`: bounded needs and homeostatic state
 - `sociality`: people, relationships, boundaries, and interaction context
-- `individual-kernel`: the Enacted First-Person Field runtime and diagnostics
 
-Run setup before starting Claude Code here. The repository ships
-`.claude/settings.json`, and its hooks are active as soon as `uv` is on PATH:
-until setup has written `.mcp.json`, every write in a session opened at the
-repository root is denied with a message pointing back at setup. See
-[Run setup before opening the repository in Claude
-Code](docs/setup.md#run-setup-before-opening-the-repository-in-claude-code).
+Hooks in `.claude/settings.json` check speech, posts, notifications, camera, and
+microphone calls against your boundary policy. See
+[the committed hooks](docs/setup.md#the-committed-hooks).
 
 ## Confirm It Works
 
 1. Start `claude` from this repository.
-2. Run `/mcp` and confirm all four Core servers are connected.
+2. Run `/mcp` and confirm all three Core servers are connected.
 3. Say: `Remember that my setup check word is lantern.`
 4. In a later turn, ask: `What was my setup check word?`
 
@@ -125,16 +121,15 @@ user prompt / heartbeat / tool result
                   |
            Claude Code hooks
                   |
-      begin -> compete -> commit field
-                  |
    memory + needs + sociality + self model
                   |
-       one intention -> action gate
+         plan -> act -> record
                   |
-       outcome -> mismatch -> next field
+  boundary check on speech, posts, and senses
 ```
 
-The Enacted First-Person Field (EFPF) runtime commits one typed self-world state
+The Enacted First-Person Field (EFPF) runtime is an optional experiment that setup does not
+connect. When run, it commits one typed self-world state
 per owner and feeds it upstream into memory selection, attention/precision,
 prediction, interaction planning, and action gating. Tool outcomes update
 prediction error and provisional agency before the next field is committed.
@@ -167,7 +162,7 @@ Read more:
 | [`tts-mcp/`](./tts-mcp/) | Unified Atlas Cloud, VOICEVOX, and ElevenLabs speech |
 | [`system-temperature-mcp/`](./system-temperature-mcp/) | Time, resource, and temperature signals |
 | [`x-mcp/`](./x-mcp/) | X search, posting, replies, and deletion |
-| [`.claude/`](./.claude/) | Automatic EFPF lifecycle hooks |
+| [`.claude/`](./.claude/) | Prompt log, boundary check, and heartbeat hooks |
 | [`scripts/`](./scripts/) | Guided setup, doctor, seeding, and maintenance tools |
 
 All Python packages belong to one uv workspace. Run one sync from the
@@ -232,9 +227,9 @@ subsystem.
 
 ## Autonomous and Strict Runtimes
 
-Claude Code hooks automatically begin and refresh fields around session,
-prompt, tool, batch, and stop events. Hook gating covers outward MCP actions,
-including speech, social posts, camera movement, and side effects.
+Claude Code hooks check speech, social posts, notifications, camera, and
+microphone calls. They never approve a tool, so list the tools a heartbeat may
+use in `permissions.allow`.
 
 Bare interactive Claude Code streams chat text before an external pre-display
 gate can fully approve it. Research experiments that require strict text-output
