@@ -5,7 +5,6 @@ description = "Unified development and runtime environment for embodied-claude M
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "desire-system",
-    "individual-kernel-mcp",
     "memory-mcp",
     "sociality-mcp",
 ]
@@ -30,6 +29,7 @@ all = [
 
 [dependency-groups]
 dev = [
+    "agent-grammar",
     "freezegun>=1.5.0",
     "jurigged>=0.6.0",
     "mypy>=1.19.1",
@@ -43,7 +43,6 @@ package = false
 
 [tool.uv.workspace]
 members = [
-    "consciousness-mcp/packages/individual-kernel-mcp",
     "desire-system",
     "memory-mcp",
     "sociality-mcp",
@@ -66,7 +65,6 @@ members = [
 agent-grammar = { workspace = true }
 boundary-mcp = { workspace = true }
 desire-system = { workspace = true }
-individual-kernel-mcp = { workspace = true }
 interaction-orchestrator-mcp = { workspace = true }
 joint-attention-mcp = { workspace = true }
 memory-mcp = { workspace = true }

@@ -19,8 +19,7 @@ The result combines:
 - commitments and open loops;
 - current desires and narrative arcs;
 - recent agent experiences;
-- relevant memories;
-- current enacted-field identity and summary when available; and
+- relevant memories; and
 - a response contract with boundaries and initiative constraints.
 
 Do not cherry-pick only the friendly or convenient fields.
@@ -32,19 +31,16 @@ Pass the complete interaction context to `plan_response_tool`. Its
 preparation, or a bounded autonomous action. The plan also supplies tone,
 memory-use, voice, required content, forbidden content, and follow-up details.
 
-Planning without a committed enacted field is compatibility behavior. In the
-normal runtime, the field is refreshed first and its summary is part of the
-interaction context.
-
 Quiet hours and `do_not_interrupt` limit what the agent starts. When the
 person is speaking (`user_text` is set) the plan always answers; at night the
 answer stays in text.
 
 ### 3. Act once
 
-Produce the selected response or proposal. Outward tools still pass through the
-EFPF intention and action gate; a social plan does not bypass boundary policy or
-the one-action bottleneck.
+Produce the selected response or proposal. Call tools directly; nothing has to
+be declared first. Speech, posts, notifications, camera, and microphone calls
+pass through `boundary-hook`, which checks the actual input against the policy
+and recorded boundaries. A social plan does not bypass that check.
 
 ### 4. Record what happened
 
@@ -115,8 +111,6 @@ fabricate daybook entries afterward.
   same related event IDs. Do not repeat the outward response.
 - Interpretation recording failed: retry the record; do not silently weaken the
   next plan.
-- Tool result changed available evidence: refresh the enacted field before
-  another outward action.
 
 ## Tool Reference
 

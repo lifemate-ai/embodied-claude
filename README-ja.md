@@ -34,24 +34,20 @@ cd embodied-claude
 scripts\setup.cmd --profile core --non-interactive
 ```
 
-Core profile には camera、API key、追加 hardware は不要です。次の4つを設定します。
+Core profile には camera、API key、追加 hardware は不要です。次の3つを設定します。
 
 - `memory`: session をまたぐ長期記憶
 - `desire-system`: bound された欲求と homeostasis
 - `sociality`: 人、関係、境界、interaction context
-- `individual-kernel`: Enacted First-Person Field runtime と diagnostics
 
-Claude Code を起動する前に setup を実行してください。リポジトリには
-`.claude/settings.json` が同梱されており、`uv` が PATH にあるだけでその hook が
-有効になります。setup が `.mcp.json` を書くまでは、リポジトリ直下を project root
-にした session での書き込みはすべて拒否され、拒否理由が setup を指し示します。
-詳細は [docs/setup.md](docs/setup.md#run-setup-before-opening-the-repository-in-claude-code)
-を参照してください。
+`.claude/settings.json` の hooks が、発話・投稿・通知・カメラ・マイクの操作を
+境界 policy と照合します。詳細は
+[docs/setup.md](docs/setup.md#the-committed-hooks) を参照してください。
 
 ## 動作確認
 
 1. この repository で `claude` を起動します。
-2. `/mcp` を実行し、Core の4 server が接続済みか確認します。
+2. `/mcp` を実行し、Core の3 server が接続済みか確認します。
 3. `セットアップ確認用の言葉は「灯り」だと覚えて` と頼みます。
 4. 後の turn で `セットアップ確認用の言葉は何だった？` と聞きます。
 
@@ -122,31 +118,15 @@ user prompt / heartbeat / tool result
                   |
            Claude Code hooks
                   |
-      begin -> compete -> commit field
-                  |
    memory + needs + sociality + self model
                   |
-       one intention -> action gate
+         plan -> act -> record
                   |
-       outcome -> mismatch -> next field
+  boundary check on speech, posts, and senses
 ```
-
-Enacted First-Person Field（EFPF）runtime は、owner ごとにひとつの typed な
-自己―世界状態を commit し、memory 選択、attention/precision、prediction、
-interaction planning、action gating の upstream input として使います。tool result
-から prediction error と暫定的 agency を更新し、次の field を commit します。
-`live`、`inferred`、`remembered`、`imagined`、`mixed` の source mode は agent
-から見える状態に残ります。
-
-これは phenomenal-consciousness candidate architecture、または
-phenomenal-like causal architecture です。検査可能な因果条件を実装しますが、
-現象意識を証明するものではありません。一人称 report だけを証拠として扱いません。
 
 詳しくは次を参照してください。
 
-- [Consciousness architecture](./consciousness-mcp/README.md)
-- [Individual kernel runtime](./consciousness-mcp/packages/individual-kernel-mcp/README.md)
-- [Field integrity benchmarks](./benchmarks/phenomenal_candidate/README.md)
 - [Sociality v0.3 interaction loop](./docs/sociality.md)
 - [Sociality package](./sociality-mcp/README.md)
 
@@ -157,13 +137,12 @@ phenomenal-like causal architecture です。検査可能な因果条件を実�
 | [`memory-mcp/`](./memory-mcp/) | 長期記憶、想起、連想、統合 |
 | [`desire-system/`](./desire-system/) | bound された homeostatic needs と自律 trigger |
 | [`sociality-mcp/`](./sociality-mcp/) | social context、関係、boundary、narrative の統合 facade |
-| [`consciousness-mcp/`](./consciousness-mcp/) | EFPF workspace、field、agency、attention、HOR、quality geometry |
 | [`usb-webcam-mcp/`](./usb-webcam-mcp/) | local USB camera capture |
 | [`wifi-cam-mcp/`](./wifi-cam-mcp/) | Tapo PTZ、camera audio、local microphone |
 | [`tts-mcp/`](./tts-mcp/) | VOICEVOX と ElevenLabs の統合音声 |
 | [`system-temperature-mcp/`](./system-temperature-mcp/) | 時刻、resource、temperature signal |
 | [`x-mcp/`](./x-mcp/) | X 検索、投稿、返信、削除 |
-| [`.claude/`](./.claude/) | EFPF lifecycle の自動 hooks |
+| [`.claude/`](./.claude/) | 発話の記録、境界の確認、heartbeat 継続の hooks |
 | [`scripts/`](./scripts/) | guided setup、doctor、seed、maintenance |
 
 Python package はすべてひとつの uv workspace に属します。sync は repository
@@ -177,7 +156,6 @@ package を直接動かす場合:
 
 ```bash
 uv run --package memory-mcp memory-mcp
-uv run --package individual-kernel-mcp individual-kernel-mcp
 ```
 
 ## Configuration の安全性
@@ -205,31 +183,20 @@ uv run pytest tests -q
 package の test と lint も同じ root environment から実行します。subsystem を
 変更する前に [`CLAUDE.md`](./CLAUDE.md) と package-level `AGENTS.md` を確認してください。
 
-## Autonomous runtime と strict runtime
+## Autonomous runtime
 
-Claude Code hooks は session、prompt、tool、batch、stop event の前後で field を
-自動生成・更新します。outward MCP action には、speech、social post、camera
-movement、その他 side effect を含む gate がかかります。
-
-bare interactive Claude Code の chat text は、完全な external pre-display gate
-より先に stream されます。text output まで strict に gate する研究実験では、
-[individual kernel README](./consciousness-mcp/packages/individual-kernel-mcp/README.md)
-にある non-interactive wrapper/runtime を使ってください。通常の interactive
-利用では、表示 chat text は compatibility mode です。
+Claude Code hooks は、発話、投稿、通知、カメラ、マイクの操作を確認します。
+tool を許可することはありません。heartbeat で使う tool は同じ file の
+`permissions.allow` に列挙してあり、X への投稿は含みません。
 
 autonomous heartbeat は任意です。有効にする前に
 [`autonomous-action.sample.sh`](./autonomous-action.sample.sh) と privacy/boundary
 policy を確認してください。
 
-## Privacy と welfare
+## Privacy
 
 camera と microphone は他人を記録し得ます。consent を取り、boundary policy を
 保ち、観察が不適切な場所では autonomous capture を無効にしてください。
-field runtime は持続的な negative valence を bound し、pause/resume と reversible
-ablation を提供し、high-frequency spawning を既定で無効にしています。
-
-mechanism indicator と self-report の両方に不確実性があります。technical docs は
-phenomenal claim policy に従い、この architecture を意識の証明とは記述しません。
 
 ## 関連 project
 

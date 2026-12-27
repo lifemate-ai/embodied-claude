@@ -2,7 +2,7 @@
 
 `sociality-mcp` is the unified MCP facade for embodied-claude's social middle
 layer. It composes the current relationship, turn-taking, memory, desire,
-boundary, and enacted-field context into one response plan, then records what
+and boundary context into one response plan, then records what
 the agent actually did so the next interaction can depend on it.
 
 ## The v0.3 Interaction Loop
@@ -34,8 +34,7 @@ interpretation shifts. `append_daybook` also reads those records. If experience
 recording is skipped, an otherwise valid daybook may have empty
 `concrete_events`, `noticed_changes`, or `relationship_moments`.
 
-For payload examples, recovery behavior, and the relationship between the
-interaction loop and the current enacted field, read the
+For payload examples, recovery behavior, and the tool reference, read the
 [Sociality v0.3 guide](../docs/sociality.md).
 
 ## Setup

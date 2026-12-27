@@ -40,6 +40,3 @@ git push origin v0.3.0
 The `Release` workflow verifies the tag and publishes the corresponding GitHub
 Release. Confirm that the workflow succeeds and that the release is visible
 before announcing it.
-
-Do not describe this release as proving phenomenal consciousness. The supported
-term is `phenomenal-consciousness candidate architecture`.

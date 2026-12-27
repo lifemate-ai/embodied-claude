@@ -40,19 +40,15 @@ The Core profile needs no camera, API key, or other hardware. It configures:
 - `memory`: long-term recall across sessions
 - `desire-system`: bounded needs and homeostatic state
 - `sociality`: people, relationships, boundaries, and interaction context
-- `individual-kernel`: the Enacted First-Person Field runtime and diagnostics
 
-Run setup before starting Claude Code here. The repository ships
-`.claude/settings.json`, and its hooks are active as soon as `uv` is on PATH:
-until setup has written `.mcp.json`, every write in a session opened at the
-repository root is denied with a message pointing back at setup. See
-[Run setup before opening the repository in Claude
-Code](docs/setup.md#run-setup-before-opening-the-repository-in-claude-code).
+Hooks in `.claude/settings.json` check speech, posts, notifications, camera, and
+microphone calls against your boundary policy. See
+[the committed hooks](docs/setup.md#the-committed-hooks).
 
 ## Confirm It Works
 
 1. Start `claude` from this repository.
-2. Run `/mcp` and confirm all four Core servers are connected.
+2. Run `/mcp` and confirm all three Core servers are connected.
 3. Say: `Remember that my setup check word is lantern.`
 4. In a later turn, ask: `What was my setup check word?`
 
@@ -125,32 +121,15 @@ user prompt / heartbeat / tool result
                   |
            Claude Code hooks
                   |
-      begin -> compete -> commit field
-                  |
    memory + needs + sociality + self model
                   |
-       one intention -> action gate
+         plan -> act -> record
                   |
-       outcome -> mismatch -> next field
+  boundary check on speech, posts, and senses
 ```
-
-The Enacted First-Person Field (EFPF) runtime commits one typed self-world state
-per owner and feeds it upstream into memory selection, attention/precision,
-prediction, interaction planning, and action gating. Tool outcomes update
-prediction error and provisional agency before the next field is committed.
-Source modes (`live`, `inferred`, `remembered`, `imagined`, `mixed`) remain
-visible to the agent.
-
-This is a phenomenal-consciousness candidate architecture, also described as a
-phenomenal-like causal architecture. It implements inspectable causal
-conditions; it does not prove phenomenal consciousness. First-person reports
-are readouts, not evidence by themselves.
 
 Read more:
 
-- [Consciousness architecture](./consciousness-mcp/README.md)
-- [Individual kernel runtime](./consciousness-mcp/packages/individual-kernel-mcp/README.md)
-- [Field integrity benchmarks](./benchmarks/phenomenal_candidate/README.md)
 - [Sociality v0.3 interaction loop](./docs/sociality.md)
 - [Sociality package](./sociality-mcp/README.md)
 
@@ -161,13 +140,12 @@ Read more:
 | [`memory-mcp/`](./memory-mcp/) | Long-term memory, recall, associations, and consolidation |
 | [`desire-system/`](./desire-system/) | Bounded homeostatic needs and autonomous triggers |
 | [`sociality-mcp/`](./sociality-mcp/) | Unified social context, relationship, boundary, and narrative facade |
-| [`consciousness-mcp/`](./consciousness-mcp/) | EFPF workspace, field, agency, attention, HOR, and quality geometry |
 | [`usb-webcam-mcp/`](./usb-webcam-mcp/) | Local USB camera capture |
 | [`wifi-cam-mcp/`](./wifi-cam-mcp/) | Tapo PTZ vision, camera audio, and local microphone capture |
 | [`tts-mcp/`](./tts-mcp/) | Unified Atlas Cloud, VOICEVOX, and ElevenLabs speech |
 | [`system-temperature-mcp/`](./system-temperature-mcp/) | Time, resource, and temperature signals |
 | [`x-mcp/`](./x-mcp/) | X search, posting, replies, and deletion |
-| [`.claude/`](./.claude/) | Automatic EFPF lifecycle hooks |
+| [`.claude/`](./.claude/) | Prompt log, boundary check, and heartbeat hooks |
 | [`scripts/`](./scripts/) | Guided setup, doctor, seeding, and maintenance tools |
 
 All Python packages belong to one uv workspace. Run one sync from the
@@ -180,7 +158,7 @@ uv sync --locked
 `tts-mcp[elevenlabs]`, `wifi-cam-mcp[transcribe...]`, `usb-webcam-mcp`,
 `system-temperature-mcp`, and `x-mcp` are declared as optional extras in the
 root `pyproject.toml`, not base dependencies. A plain `uv sync` only installs
-the base workspace packages (`desire-system`, `individual-kernel-mcp`,
+the base workspace packages (`desire-system`,
 `memory-mcp`, `sociality-mcp`) and will **uninstall** any of those optional
 packages that were previously installed outside the requested extras — for
 example, `python -c "import elevenlabs"` starts failing with
@@ -201,7 +179,6 @@ To run a package directly:
 
 ```bash
 uv run --package memory-mcp memory-mcp
-uv run --package individual-kernel-mcp individual-kernel-mcp
 ```
 
 ## Configuration Safety
@@ -230,34 +207,22 @@ Package tests and lint run from the same root environment. See
 [`CLAUDE.md`](./CLAUDE.md) and package-level `AGENTS.md` files before changing a
 subsystem.
 
-## Autonomous and Strict Runtimes
+## Autonomous Runtime
 
-Claude Code hooks automatically begin and refresh fields around session,
-prompt, tool, batch, and stop events. Hook gating covers outward MCP actions,
-including speech, social posts, camera movement, and side effects.
-
-Bare interactive Claude Code streams chat text before an external pre-display
-gate can fully approve it. Research experiments that require strict text-output
-gating should use the documented non-interactive wrapper/runtime described in
-the [individual kernel README](./consciousness-mcp/packages/individual-kernel-mcp/README.md).
-Ordinary interactive use remains compatibility mode for displayed chat text.
+Claude Code hooks check speech, social posts, notifications, camera, and
+microphone calls. They never approve a tool; what a heartbeat may use is listed in
+`permissions.allow` in the same file. Posting to X is not on that list.
 
 Autonomous heartbeat operation is optional. Review
 [`autonomous-action.sample.sh`](./autonomous-action.sample.sh) and the
 privacy/boundary policies before enabling periodic observation or outward
 actions.
 
-## Privacy and Welfare
+## Privacy
 
 Cameras and microphones can capture other people. Obtain consent, keep boundary
 policies current, and disable autonomous capture where observation is
-inappropriate. The field runtime bounds sustained negative valence, supports
-pause/resume and reversible ablation, and leaves high-frequency spawning off by
-default.
-
-Mechanism indicators and self-reports both carry uncertainty. Technical
-documentation follows the repository's phenomenal claim policy and does not
-present the architecture as proof of consciousness.
+inappropriate.
 
 ## Related Project
 

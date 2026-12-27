@@ -64,7 +64,6 @@ dependencies = [
   "memory-mcp",
   "desire-system",
   "sociality-mcp",
-  "individual-kernel-mcp",
 ]
 """
     )

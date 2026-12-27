@@ -10,6 +10,10 @@ Tools:
 - `record_consent`
 - `get_quiet_mode_state`
 
+`boundary-hook` runs the same evaluation from Claude Code hooks, on the call that is
+about to happen. It denies or stays silent, and never approves. When only a free-text
+boundary exists, its wording is attached to the result.
+
 Policy file:
 
 - `socialPolicy.toml`
