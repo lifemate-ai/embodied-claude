@@ -103,12 +103,41 @@ def suggest_followup(person_id: str, context: str) -> dict[str, Any]:
 
 
 @mcp.tool()
-def record_boundary(person_id: str, kind: str, rule: str, source_text: str) -> dict[str, str]:
-    """Record a person-specific communication boundary."""
+def record_boundary(
+    person_id: str,
+    kind: str,
+    rule: str,
+    source_text: str,
+    deny_actions: list[str] | None = None,
+) -> dict[str, str]:
+    """Record a person-specific communication boundary, in the person's own terms.
+
+    ``deny_actions`` lists what the person ruled out, and ``evaluate_action`` then
+    denies it: say, speak_loud, nudge_human, post_tweet, post_text, post_image,
+    post_video, share_image, publish, camera_motion, see, listen,
+    continuous_listen. Pass only what they actually said; "say" also covers
+    "speak_loud". If the rule holds only sometimes ("not while I'm working"),
+    leave it empty: the rule is then shown on each evaluation and not enforced.
+    """
 
     return _store().record_boundary(
-        person_id=person_id, kind=kind, rule=rule, source_text=source_text
+        person_id=person_id,
+        kind=kind,
+        rule=rule,
+        source_text=source_text,
+        deny_actions=deny_actions,
     )
+
+
+@mcp.tool()
+def lift_boundary(boundary_id: str, source_text: str) -> dict[str, str]:
+    """Withdraw a recorded boundary, only when the person themselves took it back.
+
+    ``source_text`` is what they said. The id is returned by record_boundary and
+    quoted in evaluate_action's reasons.
+    """
+
+    return _store().lift_boundary(boundary_id=boundary_id, source_text=source_text)
 
 
 def main() -> None:

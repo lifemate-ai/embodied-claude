@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from social_core import EventStore, SocialDB, parse_timestamp
+from social_core import (
+    DEFAULT_POLICY_TIMEZONE,
+    EventStore,
+    SocialDB,
+    ensure_iso8601,
+    local_view,
+)
 
 from .schemas import ArcRecord, DaybookRecord, SelfSummary
 from .summarizer import build_day_summary, build_self_summary, infer_arcs, summarize_change
@@ -17,9 +23,16 @@ from .summarizer import build_day_summary, build_self_summary, infer_arcs, summa
 class SelfNarrativeStore:
     """Compact autobiographical store."""
 
-    def __init__(self, path: str | Path | None = None, db: SocialDB | None = None) -> None:
+    def __init__(
+        self,
+        path: str | Path | None = None,
+        db: SocialDB | None = None,
+        *,
+        policy_timezone: str = DEFAULT_POLICY_TIMEZONE,
+    ) -> None:
         self.db = db or SocialDB(path)
         self.events = EventStore(self.db)
+        self.policy_timezone = policy_timezone
 
     def close(self) -> None:
         self.db.close()
@@ -28,9 +41,8 @@ class SelfNarrativeStore:
         latest_ts = self.events.get_latest_timestamp()
         if day is None:
             reference_ts = latest_ts or "2026-01-01T12:00:00+00:00"
-            day = parse_timestamp(reference_ts).date().isoformat()
-        since = f"{day}T00:00:00+00:00"
-        until = f"{day}T23:59:59+00:00"
+            day = local_view(reference_ts, self.policy_timezone).date().isoformat()
+        since, until = self._day_bounds(day)
         events = [
             event for event in self.events.fetch_events(limit=400) if since <= event.ts <= until
         ]
@@ -95,6 +107,14 @@ class SelfNarrativeStore:
             next_gentle_actions=next_gentle_actions,
             evidence_event_ids=evidence_event_ids,
         )
+
+    def _day_bounds(self, day: str) -> tuple[str, str]:
+        """First and last second of a calendar day in the policy timezone, in UTC."""
+
+        tz = local_view(f"{day}T12:00:00+00:00", self.policy_timezone).tzinfo
+        start = datetime.fromisoformat(day).replace(tzinfo=tz)
+        end = start + timedelta(days=1) - timedelta(seconds=1)
+        return ensure_iso8601(start), ensure_iso8601(end)
 
     def get_self_summary(self) -> SelfSummary:
         latest_daybook_row = self.db.fetchone(
@@ -186,10 +206,9 @@ class SelfNarrativeStore:
 
     def reflect_on_change(self, *, horizon_days: int = 7) -> SelfSummary:
         latest_ts = self.events.get_latest_timestamp() or "2026-01-01T12:00:00+00:00"
-        latest_day = parse_timestamp(latest_ts).date().isoformat()
-        earliest_day = (
-            (parse_timestamp(latest_ts) - timedelta(days=horizon_days)).date().isoformat()
-        )
+        latest = local_view(latest_ts, self.policy_timezone)
+        latest_day = latest.date().isoformat()
+        earliest_day = (latest - timedelta(days=horizon_days)).date().isoformat()
         earlier = self.db.fetchone(
             """
             SELECT summary FROM narrative_daybooks

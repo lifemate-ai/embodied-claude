@@ -8,7 +8,14 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from social_core import EventStore, SocialDB, SocialEventCreate, ensure_iso8601, parse_timestamp
+from social_core import (
+    EventStore,
+    SocialDB,
+    SocialEventCreate,
+    ensure_iso8601,
+    parse_timestamp,
+    utc_now,
+)
 
 from .resolver import compare_scenes, infer_joint_focus, resolve_reference
 from .schemas import ReferenceResolution, SceneParse
@@ -149,9 +156,7 @@ class JointAttentionStore:
         initiator: str,
     ) -> dict[str, str]:
         focus_id = f"focus_{uuid.uuid4().hex[:10]}"
-        ts = self.events.get_latest_timestamp(person_id=person_id) or ensure_iso8601(
-            "2026-01-01T12:00:00+00:00"
-        )
+        ts = utc_now()
         with self.db.transaction() as connection:
             connection.execute(
                 """

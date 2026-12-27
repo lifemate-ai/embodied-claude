@@ -1,7 +1,9 @@
 """Tests for boundary gating."""
 
+import json
 from pathlib import Path
 
+from freezegun import freeze_time
 from social_core import SocialEventCreate
 
 from boundary_mcp.store import BoundaryStore
@@ -359,3 +361,74 @@ def test_first_time_familiarity_requires_review_but_familiar_never_relaxes(store
     assert post("first_time", reviewed=True).decision == "allow"
     assert post("familiar").decision == "allow"
     assert post("familiar", person_present=True).decision == "deny"
+
+
+def _record(store, *, deny_actions=(), rule="声をかけない", boundary_id="boundary_x"):
+    store._ensure_person("kouta")
+    store.db.execute(
+        """
+        INSERT INTO person_boundaries(
+            boundary_id, person_id, kind, rule, source_text, created_at, deny_actions_json
+        ) VALUES (?, 'kouta', 'communication', ?, '', '2026-04-15T00:00:00+00:00', ?)
+        """,
+        (boundary_id, rule, json.dumps(list(deny_actions))),
+    )
+
+
+DAYTIME = {"time_local": "2026-04-15T15:00:00+09:00"}
+
+
+def test_recorded_boundary_denies_the_actions_it_names(store):
+    _record(store, deny_actions=["say"])
+
+    for action in ("say", "speak_loud"):
+        result = store.evaluate_action(action_type=action, person_id="kouta", context=DAYTIME)
+        assert result.decision == "deny"
+        assert any("boundary_x" in reason for reason in result.reasons)
+
+    for action, person in (("camera_motion", "kouta"), ("say", "someone_else")):
+        result = store.evaluate_action(action_type=action, person_id=person, context=DAYTIME)
+        assert result.decision == "allow"
+
+
+def test_recorded_boundary_yields_to_emergencies_except_for_publishing(store):
+    _record(store, deny_actions=["say", "post_image"])
+    decisions = {
+        action: store.evaluate_action(
+            action_type=action, person_id="kouta", context=DAYTIME, urgency="high"
+        ).decision
+        for action in ("say", "post_image")
+    }
+    assert decisions == {"say": "allow_with_override", "post_image": "deny"}
+
+
+def test_free_text_boundary_is_shown_but_not_interpreted(store):
+    _record(store, rule="仕事中は声をかけない")
+    result = store.evaluate_action(action_type="say", person_id="kouta", context=DAYTIME)
+
+    assert result.decision == "allow"
+    assert any("仕事中は声をかけない" in reason for reason in result.reasons)
+
+
+def test_lifted_boundary_no_longer_applies(store):
+    _record(store, deny_actions=["say"])
+    store.db.execute("UPDATE person_boundaries SET lifted_at = '2026-04-15T01:00:00+00:00'")
+    result = store.evaluate_action(action_type="say", person_id="kouta", context=DAYTIME)
+    assert result.decision == "allow"
+
+
+def test_quiet_hours_default_to_the_present_not_the_last_event(store):
+    store.events.ingest(
+        SocialEventCreate(
+            ts="2026-04-15T01:30:00+09:00",
+            source="chat",
+            kind="human_utterance",
+            person_id="kouta",
+            confidence=1.0,
+            payload={"text": "おやすみ"},
+        )
+    )
+    with freeze_time("2026-04-15T05:00:00Z"):  # 14:00 JST
+        assert store.evaluate_action(action_type="say", person_id="kouta").decision == "allow"
+    with freeze_time("2026-04-15T17:00:00Z"):  # 02:00 JST
+        assert store.evaluate_action(action_type="say", person_id="kouta").decision == "deny"

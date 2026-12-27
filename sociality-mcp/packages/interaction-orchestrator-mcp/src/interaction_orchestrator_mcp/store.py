@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from social_core import SocialDB, utc_now
+from social_core import SocialDB, ensure_iso8601, utc_now
 
 from .schemas import (
     AppendPrivateReflectionInput,
@@ -44,7 +44,7 @@ class InteractionOrchestratorStore:
 
     def record_agent_experience(self, payload: RecordAgentExperienceInput) -> StoredExperience:
         experience_id = f"exp_{uuid.uuid4().hex[:12]}"
-        ts = payload.ts or utc_now()
+        ts = ensure_iso8601(payload.ts or utc_now())
         with self.db.transaction() as conn:
             conn.execute(
                 """

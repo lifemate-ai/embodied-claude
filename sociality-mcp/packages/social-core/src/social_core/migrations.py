@@ -661,6 +661,34 @@ CREATE TABLE IF NOT EXISTS prediction_resolutions (
 );
 """
 
+# Timestamps are compared as text, so rows written with another UTC offset sorted
+# out of order. The instant is unchanged; only its spelling becomes UTC.
+_MIGRATION_014_SQL = """
+UPDATE events SET ts = strftime('%Y-%m-%dT%H:%M:%S+00:00', ts)
+    WHERE ts NOT LIKE '%+00:00'
+    AND strftime('%Y-%m-%dT%H:%M:%S+00:00', ts) IS NOT NULL;
+UPDATE scene_frames SET ts = strftime('%Y-%m-%dT%H:%M:%S+00:00', ts)
+    WHERE ts NOT LIKE '%+00:00'
+    AND strftime('%Y-%m-%dT%H:%M:%S+00:00', ts) IS NOT NULL;
+UPDATE joint_focus SET ts = strftime('%Y-%m-%dT%H:%M:%S+00:00', ts)
+    WHERE ts NOT LIKE '%+00:00'
+    AND strftime('%Y-%m-%dT%H:%M:%S+00:00', ts) IS NOT NULL;
+UPDATE relationship_snapshots SET ts = strftime('%Y-%m-%dT%H:%M:%S+00:00', ts)
+    WHERE ts NOT LIKE '%+00:00'
+    AND strftime('%Y-%m-%dT%H:%M:%S+00:00', ts) IS NOT NULL;
+UPDATE agent_experiences SET ts = strftime('%Y-%m-%dT%H:%M:%S+00:00', ts)
+    WHERE ts NOT LIKE '%+00:00'
+    AND strftime('%Y-%m-%dT%H:%M:%S+00:00', ts) IS NOT NULL;
+UPDATE open_loops SET updated_at = strftime('%Y-%m-%dT%H:%M:%S+00:00', updated_at)
+    WHERE updated_at NOT LIKE '%+00:00'
+    AND strftime('%Y-%m-%dT%H:%M:%S+00:00', updated_at) IS NOT NULL;
+"""
+
+_MIGRATION_015_SQL = """
+ALTER TABLE person_boundaries ADD COLUMN deny_actions_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE person_boundaries ADD COLUMN lifted_at TEXT;
+"""
+
 
 MIGRATIONS = [
     Migration(
@@ -904,6 +932,14 @@ MIGRATIONS = [
     Migration(
         name="013_runtime_primary_session",
         sql=_MIGRATION_013_SQL,
+    ),
+    Migration(
+        name="014_utc_timestamps",
+        sql=_MIGRATION_014_SQL,
+    ),
+    Migration(
+        name="015_enforceable_boundaries",
+        sql=_MIGRATION_015_SQL,
     ),
 ]
 

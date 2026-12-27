@@ -23,9 +23,14 @@ def parse_timestamp(value: str | datetime) -> datetime:
 
 
 def ensure_iso8601(value: str | datetime) -> str:
-    """Normalize timestamps to a stable ISO8601 string."""
+    """Normalize timestamps to a stable ISO8601 string in UTC.
 
-    return parse_timestamp(value).isoformat(timespec="seconds")
+    Stored timestamps are ordered and range-filtered as text, which is only
+    chronological when every row carries the same offset. Convert to a local
+    zone for display with ``local_view``.
+    """
+
+    return parse_timestamp(value).astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
 def utc_now() -> str:

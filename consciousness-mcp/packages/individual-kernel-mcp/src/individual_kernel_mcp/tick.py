@@ -874,7 +874,6 @@ class TickProducer:
         person_id: str | None,
         session_id: str | None,
     ) -> WorkspaceCandidate:
-        digest = hashlib.sha256(user_text.encode("utf-8")).hexdigest()[:16]
         event = self.events.ingest(
             SocialEventCreate(
                 ts=utc_now(),
@@ -882,7 +881,8 @@ class TickProducer:
                 kind="human_utterance",
                 person_id=person_id,
                 session_id=session_id,
-                correlation_id=f"efpf:{session_id or 'none'}:{digest}",
+                # One per prompt. Keying on the text dropped the second "yes".
+                correlation_id=f"efpf:{field.tick_id}",
                 confidence=1.0,
                 payload_json={"text": user_text},
             )

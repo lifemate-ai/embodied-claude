@@ -36,6 +36,10 @@ Planning without a committed enacted field is compatibility behavior. In the
 normal runtime, the field is refreshed first and its summary is part of the
 interaction context.
 
+Quiet hours and `do_not_interrupt` limit what the agent starts. When the
+person is speaking (`user_text` is set) the plan always answers; at night the
+answer stays in text.
+
 ### 3. Act once
 
 Produce the selected response or proposal. Outward tools still pass through the
@@ -144,6 +148,7 @@ fabricate daybook entries afterward.
 - `list_open_loops`
 - `suggest_followup`
 - `record_boundary`
+- `lift_boundary`
 
 ### Joint attention
 

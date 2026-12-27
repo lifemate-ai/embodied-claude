@@ -14,6 +14,7 @@ from social_core import (
     SocialEventCreate,
     ensure_iso8601,
     parse_timestamp,
+    utc_now,
 )
 
 from .inference import (
@@ -30,6 +31,26 @@ from .schemas import (
     PreferenceRecord,
     RitualRecord,
     SuggestionRecord,
+)
+
+# Action types ``evaluate_action`` receives, so a boundary can name what it forbids.
+# A misspelt name would be stored and never match, hence the check on write.
+BOUNDARY_ACTIONS = frozenset(
+    {
+        "say",
+        "speak_loud",
+        "nudge_human",
+        "post_tweet",
+        "post_text",
+        "post_image",
+        "post_video",
+        "share_image",
+        "publish",
+        "camera_motion",
+        "see",
+        "listen",
+        "continuous_listen",
+    }
 )
 
 
@@ -52,7 +73,7 @@ class RelationshipStore:
         role: str | None = None,
     ) -> dict[str, str]:
         aliases = aliases or []
-        now = ensure_iso8601(self.events.get_latest_timestamp() or "2026-01-01T12:00:00+00:00")
+        now = utc_now()
         with self.db.transaction() as connection:
             connection.execute(
                 """
@@ -114,7 +135,7 @@ class RelationshipStore:
             )
         )
         self._update_open_loops(
-            person_id=person_id, text=text, source_event_id=event.event_id, ts=ts
+            person_id=person_id, text=text, source_event_id=event.event_id, ts=event.ts
         )
         self.refresh_snapshot(person_id)
         return {"event_id": event.event_id}
@@ -129,9 +150,7 @@ class RelationshipStore:
     ) -> dict[str, str]:
         self._ensure_person(person_id)
         commitment_id = f"commit_{uuid.uuid4().hex[:10]}"
-        created_at = ensure_iso8601(
-            self.events.get_latest_timestamp(person_id=person_id) or "2026-01-01T12:00:00+00:00"
-        )
+        created_at = utc_now()
         with self.db.transaction() as connection:
             connection.execute(
                 """
@@ -169,10 +188,7 @@ class RelationshipStore:
         )
         if row is None:
             raise ValueError(f"Unknown commitment_id: {commitment_id}")
-        completed_at = ensure_iso8601(
-            self.events.get_latest_timestamp(person_id=row["person_id"])
-            or "2026-01-01T12:00:00+00:00"
-        )
+        completed_at = utc_now()
         with self.db.transaction() as connection:
             connection.execute(
                 """
@@ -218,12 +234,17 @@ class RelationshipStore:
         kind: str,
         rule: str,
         source_text: str,
+        deny_actions: list[str] | None = None,
     ) -> dict[str, str]:
+        deny_actions = list(dict.fromkeys(deny_actions or []))
+        unknown = sorted(set(deny_actions) - BOUNDARY_ACTIONS)
+        if unknown:
+            raise ValueError(
+                f"Unknown deny_actions: {unknown}. Use any of {sorted(BOUNDARY_ACTIONS)}"
+            )
         self._ensure_person(person_id)
         boundary_id = f"boundary_{uuid.uuid4().hex[:10]}"
-        created_at = ensure_iso8601(
-            self.events.get_latest_timestamp(person_id=person_id) or "2026-01-01T12:00:00+00:00"
-        )
+        created_at = utc_now()
         with self.db.transaction() as connection:
             connection.execute(
                 """
@@ -233,11 +254,20 @@ class RelationshipStore:
                     kind,
                     rule,
                     source_text,
-                    created_at
+                    created_at,
+                    deny_actions_json
                 )
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (boundary_id, person_id, kind, rule, source_text, created_at),
+                (
+                    boundary_id,
+                    person_id,
+                    kind,
+                    rule,
+                    source_text,
+                    created_at,
+                    json.dumps(deny_actions),
+                ),
             )
         self.events.ingest(
             SocialEventCreate(
@@ -247,7 +277,54 @@ class RelationshipStore:
                 person_id=person_id,
                 correlation_id=boundary_id,
                 confidence=0.95,
-                payload={"kind": kind, "rule": rule, "source_text": source_text},
+                payload={
+                    "kind": kind,
+                    "rule": rule,
+                    "source_text": source_text,
+                    "deny_actions": deny_actions,
+                },
+            )
+        )
+        return {
+            "boundary_id": boundary_id,
+            "enforcement": (
+                f"evaluate_action denies: {', '.join(deny_actions)}"
+                if deny_actions
+                else "reminder only: evaluate_action shows this rule but denies nothing"
+            ),
+        }
+
+    def lift_boundary(self, *, boundary_id: str, source_text: str) -> dict[str, str]:
+        """Stop applying a boundary the person has withdrawn. The record is kept."""
+
+        row = self.db.fetchone(
+            """
+            SELECT person_id, kind, rule FROM person_boundaries
+            WHERE boundary_id = ? AND lifted_at IS NULL
+            """,
+            (boundary_id,),
+        )
+        if row is None:
+            raise ValueError(f"Unknown or already lifted boundary_id: {boundary_id}")
+        lifted_at = utc_now()
+        with self.db.transaction() as connection:
+            connection.execute(
+                "UPDATE person_boundaries SET lifted_at = ? WHERE boundary_id = ?",
+                (lifted_at, boundary_id),
+            )
+        self.events.ingest(
+            SocialEventCreate(
+                ts=lifted_at,
+                source="relationship_mcp",
+                kind="boundary_updated",
+                person_id=row["person_id"],
+                correlation_id=f"{boundary_id}:lifted",
+                confidence=0.95,
+                payload={
+                    "kind": row["kind"],
+                    "rule": f"lifted: {row['rule']}",
+                    "source_text": source_text,
+                },
             )
         )
         return {"boundary_id": boundary_id}
@@ -311,7 +388,11 @@ class RelationshipStore:
         boundaries = [
             str(row["rule"])
             for row in self.db.fetchall(
-                "SELECT rule FROM person_boundaries WHERE person_id = ? ORDER BY created_at DESC",
+                """
+                SELECT rule FROM person_boundaries
+                WHERE person_id = ? AND lifted_at IS NULL
+                ORDER BY created_at DESC
+                """,
                 (person_id,),
             )
         ]

@@ -1,8 +1,11 @@
 """Integration tests for the unified sociality MCP facade."""
 
+from freezegun import freeze_time
+
 from sociality_mcp import server
 
 
+@freeze_time("2026-04-15T10:12:30Z")
 def test_sociality_facade_handles_social_state_and_relationship_flow():
     server.upsert_person(
         person_id="kouta",
@@ -158,3 +161,22 @@ def test_sociality_facade_handles_self_narrative_tools():
     assert summary["summary"]
     assert arcs
     assert reflection["summary"]
+
+
+def test_boundary_recorded_through_the_facade_gates_and_can_be_lifted():
+    recorded = server.record_boundary(
+        person_id="kouta",
+        kind="communication",
+        rule="声をかけない",
+        source_text="声かけんといて",
+        deny_actions=["say"],
+    )
+    query = {
+        "action_type": "say",
+        "person_id": "kouta",
+        "context": {"time_local": "2026-04-15T12:00:00+00:00"},
+    }
+    assert server.evaluate_action(**query)["decision"] == "deny"
+
+    server.lift_boundary(boundary_id=recorded["boundary_id"], source_text="もうええよ")
+    assert server.evaluate_action(**query)["decision"] == "allow"

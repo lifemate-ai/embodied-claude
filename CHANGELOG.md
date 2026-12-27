@@ -4,6 +4,34 @@ All notable changes to embodied-claude are documented here.
 
 ## [Unreleased]
 
+**Upgrading.** Migrations 014 and 015 run on first start. 014 rewrites stored
+timestamps in `social.db` to UTC (same instant, different spelling), and 015
+adds two columns to `person_boundaries`. Back up the file first if you want
+the original offsets. Boundaries recorded earlier name no actions, so they are
+shown as reminders; record them again with `deny_actions` to enforce them.
+
+Quiet hours silenced the reply as well as the nudge: someone writing at 2 a.m.
+got a plan of `defer`. The person speaking is now always answered, in text at
+night. Nothing guesses at their state of mind to decide this. "I can't focus,
+talk to me" is also no longer read as a request for quiet.
+
+`compose_interaction_context` read commitments and open-loop ids under names
+the relationship store never used, so promises were saved and never surfaced.
+Active commitments now appear in the prompt summary.
+
+Social state, turn-taking and `evaluate_action` took the latest event as the
+present, so a goodnight at 01:30 kept the next afternoon in quiet hours. They
+use the actual time. A quiet request still stands for four hours or until the
+person speaks again.
+
+`record_boundary` accepts `deny_actions`, which `evaluate_action` enforces, and
+`lift_boundary` withdraws a boundary. A rule without them is quoted in the
+result and left to judgement.
+
+Repeating the same words in one session is recorded each time, timestamps with
+different offsets sort chronologically, daybooks use the policy timezone's
+day, and `should_interrupt` no longer refuses `critical` speech.
+
 ## [0.5.0] - 2026-11-23
 
 **Upgrading from v0.4.6.** The individual kernel reads memory-mcp's SQLite

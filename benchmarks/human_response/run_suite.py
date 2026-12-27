@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,7 @@ FIXTURE_DIR = BENCH_DIR / "fixtures"
 if str(BENCH_DIR) not in sys.path:
     sys.path.insert(0, str(BENCH_DIR))
 
+from freezegun import freeze_time
 from scoring import (
     AssertionResult,
     FixtureScore,
@@ -234,11 +236,17 @@ def _run_fixture(fixture: dict[str, Any], tmp_path: Path) -> FixtureScore:
 
 
 def run_suite(fixture_dir: Path = FIXTURE_DIR) -> SuiteScore:
+    from social_core import parse_timestamp
+
     fixtures = load_fixtures(fixture_dir)
     suite = SuiteScore()
     for fixture in fixtures:
         with tempfile.TemporaryDirectory() as tmp:
-            suite.fixtures.append(_run_fixture(fixture, Path(tmp)))
+            # The scenario happens at its last event, not whenever the suite runs.
+            events = fixture.get("setup", {}).get("events", [])
+            now = max((parse_timestamp(event["ts"]) for event in events), default=None)
+            with freeze_time(now) if now else nullcontext():
+                suite.fixtures.append(_run_fixture(fixture, Path(tmp)))
     return suite
 
 

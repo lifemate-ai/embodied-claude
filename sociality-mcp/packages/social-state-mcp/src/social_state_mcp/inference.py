@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from social_core import (
     DEFAULT_POLICY_TIMEZONE,
     clamp01,
@@ -23,6 +25,16 @@ from .schemas import (
 
 DEFAULT_QUIET_HOURS = ("00:00-07:00",)
 QUIET_KEYWORDS = ("静か", "quiet", "集中", "focus", "not now", "later")
+# "I can't focus" contains a quiet keyword but does not ask for quiet.
+NOT_QUIET_PATTERN = re.compile(
+    r"集中(が|も)?(でき(ない|ません|へん|ず)|続かない|切れ)"
+    r"|(can't|cannot|can not) (focus|concentrate)"
+)
+QUIET_REQUEST_SECONDS = 14_400
+NUDGE_SECONDS = 3600
+# How far back a standing quiet request or earlier nudges still matter, even when
+# the caller's activity window is shorter.
+HISTORY_SECONDS = max(QUIET_REQUEST_SECONDS, NUDGE_SECONDS)
 WORK_KEYWORDS = ("work", "working", "desk", "meeting", "会議", "作業", "仕事", "集中")
 REST_KEYWORDS = ("rest", "resting", "sofa", "寝", "sleep", "眠")
 EAT_KEYWORDS = ("eat", "eating", "lunch", "dinner", "breakfast", "ご飯", "食べ")
@@ -40,8 +52,13 @@ def get_social_state_result(
     reference_ts: str | None = None,
     quiet_hours_windows: list[str] | None = None,
     policy_timezone: str = DEFAULT_POLICY_TIMEZONE,
+    history: list[SocialEvent] | None = None,
 ) -> SocialStateResult:
-    """Infer a compact social state from recent events."""
+    """Infer a compact social state from recent events.
+
+    ``history`` may reach further back than ``events``; it is consulted only for
+    a quiet request that still stands and for the nudge count.
+    """
 
     ordered = sorted(events, key=lambda item: (item.ts, item.event_seq or 0), reverse=True)
     timestamp = ensure_iso8601(
@@ -55,8 +72,13 @@ def get_social_state_result(
     latest_agent = _latest(ordered, "agent_utterance")
     latest_health = _latest(ordered, "health_summary")
     recent_question = _recent_human_question(ordered, ref_dt)
-    quiet_request = _recent_quiet_request(ordered, ref_dt)
-    recent_nudges = _count_recent_nudges(ordered, ref_dt)
+    older = ordered if history is None else sorted(
+        history, key=lambda item: (item.ts, item.event_seq or 0), reverse=True
+    )
+    quiet_request = _recent_quiet_request(ordered, ref_dt) or _standing_quiet_request(
+        older, ref_dt
+    )
+    recent_nudges = _count_recent_nudges(older, ref_dt)
     windows = list(quiet_hours_windows) if quiet_hours_windows is not None else list(
         DEFAULT_QUIET_HOURS
     )
@@ -153,7 +175,9 @@ def should_interrupt_result(
         "critical": 1.0,
     }.get(urgency, 0.2)
     deny = state.interaction_phase != "awaiting_reply" and urgency_weight < state.interrupt_cost
-    if candidate_action == "say" and state.availability == "do_not_interrupt" and urgency != "high":
+    if candidate_action == "say" and state.availability == "do_not_interrupt" and (
+        urgency not in {"high", "critical"}
+    ):
         deny = True
     confidence = confidence_from_evidence([abs(state.interrupt_cost - urgency_weight), 0.55], 0.05)
     reason = (
@@ -238,13 +262,20 @@ def _recent_human_question(events: list[SocialEvent], reference_dt) -> SocialEve
     return None
 
 
+def _standing_quiet_request(events: list[SocialEvent], reference_dt) -> SocialEvent | None:
+    """The person's last words, if they asked for quiet; speaking again lifts it."""
+
+    latest_human = _latest(events, "human_utterance")
+    return _recent_quiet_request([latest_human], reference_dt) if latest_human else None
+
+
 def _recent_quiet_request(events: list[SocialEvent], reference_dt) -> SocialEvent | None:
     for event in events:
         if event.kind != "human_utterance":
             continue
-        if _age_seconds(event, reference_dt) > 14_400:
+        if _age_seconds(event, reference_dt) > QUIET_REQUEST_SECONDS:
             continue
-        text = _payload_text(event).lower()
+        text = NOT_QUIET_PATTERN.sub("", _payload_text(event).lower())
         if any(keyword in text for keyword in QUIET_KEYWORDS):
             return event
     return None
@@ -253,7 +284,7 @@ def _recent_quiet_request(events: list[SocialEvent], reference_dt) -> SocialEven
 def _count_recent_nudges(events: list[SocialEvent], reference_dt) -> int:
     count = 0
     for event in events:
-        if _age_seconds(event, reference_dt) > 3600:
+        if _age_seconds(event, reference_dt) > NUDGE_SECONDS:
             continue
         if event.kind not in {"touchpoint", "agent_utterance"}:
             continue

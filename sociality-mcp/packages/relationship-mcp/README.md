@@ -13,6 +13,7 @@ Tools:
 - `list_open_loops`
 - `suggest_followup`
 - `record_boundary`
+- `lift_boundary`
 
 `suggest_followup` returns a ready-made `text` in plain Japanese by default. Set
 `RELATIONSHIP_TONE=kansai` for the original Kansai phrasing (unknown values fall

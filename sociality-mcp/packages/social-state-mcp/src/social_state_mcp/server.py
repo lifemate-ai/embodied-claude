@@ -6,6 +6,7 @@ from functools import lru_cache
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from social_core import utc_now
 
 from .inference import (
     should_interrupt_result,
@@ -78,9 +79,8 @@ def should_interrupt(
 def get_turn_taking_state(person_id: str | None = None) -> dict[str, Any]:
     """Infer whether the current conversational turn belongs to the model or the human."""
 
-    reference_ts = _store().events.get_latest_timestamp(person_id=person_id)
     events = _store().events.fetch_events(person_id=person_id, limit=100)
-    state: TurnTakingState = turn_taking_state(events, reference_ts=reference_ts)
+    state: TurnTakingState = turn_taking_state(events, reference_ts=utc_now())
     return state.model_dump(mode="json")
 
 
