@@ -689,6 +689,37 @@ ALTER TABLE person_boundaries ADD COLUMN deny_actions_json TEXT NOT NULL DEFAULT
 ALTER TABLE person_boundaries ADD COLUMN lifted_at TEXT;
 """
 
+_MIGRATION_016_SQL = """
+CREATE TABLE IF NOT EXISTS person_hypotheses (
+    hypothesis_id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL REFERENCES persons(person_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    basis TEXT NOT NULL,
+    alternative TEXT NOT NULL,
+    wrong_if TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    revises_id TEXT REFERENCES person_hypotheses(hypothesis_id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS person_hypothesis_checks (
+    check_id TEXT PRIMARY KEY,
+    hypothesis_id TEXT NOT NULL
+        REFERENCES person_hypotheses(hypothesis_id) ON DELETE CASCADE,
+    observation TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    source TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_hypotheses_person
+    ON person_hypotheses(person_id, status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_person_hypothesis_checks_hypothesis
+    ON person_hypothesis_checks(hypothesis_id, created_at);
+"""
+
 
 MIGRATIONS = [
     Migration(
@@ -940,6 +971,10 @@ MIGRATIONS = [
     Migration(
         name="015_enforceable_boundaries",
         sql=_MIGRATION_015_SQL,
+    ),
+    Migration(
+        name="016_person_hypotheses",
+        sql=_MIGRATION_016_SQL,
     ),
 ]
 

@@ -4,6 +4,21 @@ All notable changes to embodied-claude are documented here.
 
 ## [Unreleased]
 
+Guesses about what a person feels, wants, believes, knows, or prefers can now be
+kept as hypotheses with `record_person_hypothesis`. Each needs what it is based
+on, another reading, and what would show it is wrong. The next message is
+checked against it (`check_person_hypothesis`): only the person's own words
+confirm a guess, their denial blocks the same guess from being made again, and
+guesses expire. The person can see them, have them deleted, or decline them
+altogether. Migration 016 adds the tables.
+
+`get_person_model` no longer invents preferences. It credited everyone with
+"likes contextual continuity more than generic encouragement" and read others
+into a single word such as 静か. `salient_preferences` now holds only what the
+person confirmed, so it is empty until they do.
+
+The `tom` prompt asks for several readings instead of one inferred feeling.
+
 **Upgrading.** Migrations 014 and 015 run on first start. 014 rewrites stored
 timestamps in `social.db` to UTC (same instant, different spelling), and 015
 adds two columns to `person_boundaries`. Back up the file first if you want

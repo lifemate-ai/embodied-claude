@@ -180,3 +180,24 @@ def test_boundary_recorded_through_the_facade_gates_and_can_be_lifted():
 
     server.lift_boundary(boundary_id=recorded["boundary_id"], source_text="もうええよ")
     assert server.evaluate_action(**query)["decision"] == "allow"
+
+
+def test_sociality_facade_corrects_a_guess_from_the_next_message():
+    guess = server.record_person_hypothesis(
+        person_id="kouta",
+        kind="want",
+        statement="助言より、ただ聞いてほしい",
+        basis="「今日は会議多くて疲れた」",
+        alternative="会議を減らす方法を相談したい",
+        wrong_if="どうすればいいか聞いてくる",
+    )
+    checked = server.check_person_hypothesis(
+        hypothesis_id=guess["id"],
+        observation="「どう減らしたらいい？」",
+        verdict="contradicts",
+        source="person_said",
+    )
+    assert checked["status"] == "refuted"
+    assert [item["id"] for item in server.list_person_hypotheses("kouta")] == [guess["id"]]
+    server.forget_person_hypothesis(guess["id"])
+    assert server.list_person_hypotheses("kouta") == []

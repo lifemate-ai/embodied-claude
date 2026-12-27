@@ -17,6 +17,7 @@ from social_core import (
     utc_now,
 )
 
+from .hypotheses import HypothesisStore
 from .inference import (
     FUTURE_MARKERS,
     STRESS_KEYWORDS,
@@ -25,13 +26,20 @@ from .inference import (
     summarize_relationship,
 )
 from .schemas import (
+    CheckSource,
+    CheckVerdict,
     CommitmentRecord,
+    HypothesisKind,
     OpenLoopRecord,
+    PersonHypothesis,
     PersonModel,
     PreferenceRecord,
     RitualRecord,
     SuggestionRecord,
 )
+
+# Not an outward action: denying it stops guesses about the person's mind.
+HYPOTHESIZE = "hypothesize"
 
 # Action types ``evaluate_action`` receives, so a boundary can name what it forbids.
 # A misspelt name would be stored and never match, hence the check on write.
@@ -50,6 +58,7 @@ BOUNDARY_ACTIONS = frozenset(
         "see",
         "listen",
         "continuous_listen",
+        HYPOTHESIZE,
     }
 )
 
@@ -60,6 +69,7 @@ class RelationshipStore:
     def __init__(self, path: str | Path | None = None, db: SocialDB | None = None) -> None:
         self.db = db or SocialDB(path)
         self.events = EventStore(self.db)
+        self.hypotheses = HypothesisStore(self.db)
 
     def close(self) -> None:
         self.db.close()
@@ -285,13 +295,16 @@ class RelationshipStore:
                 },
             )
         )
+        gated = [action for action in deny_actions if action != HYPOTHESIZE]
+        enforcement = []
+        if gated:
+            enforcement.append(f"evaluate_action denies: {', '.join(gated)}")
+        if HYPOTHESIZE in deny_actions:
+            enforcement.append("no guesses about this person are recorded or used")
         return {
             "boundary_id": boundary_id,
-            "enforcement": (
-                f"evaluate_action denies: {', '.join(deny_actions)}"
-                if deny_actions
-                else "reminder only: evaluate_action shows this rule but denies nothing"
-            ),
+            "enforcement": "; ".join(enforcement)
+            or "reminder only: evaluate_action shows this rule but denies nothing",
         }
 
     def lift_boundary(self, *, boundary_id: str, source_text: str) -> dict[str, str]:
@@ -328,6 +341,71 @@ class RelationshipStore:
             )
         )
         return {"boundary_id": boundary_id}
+
+    def record_hypothesis(
+        self,
+        *,
+        person_id: str,
+        kind: HypothesisKind,
+        statement: str,
+        basis: str,
+        alternative: str,
+        wrong_if: str,
+        revises_id: str | None = None,
+    ) -> PersonHypothesis:
+        if self._declined_hypotheses(person_id):
+            raise ValueError(f"{person_id} asked not to be guessed about; ask them instead")
+        self._ensure_person(person_id)
+        return self.hypotheses.record(
+            person_id=person_id,
+            kind=kind,
+            statement=statement,
+            basis=basis,
+            alternative=alternative,
+            wrong_if=wrong_if,
+            revises_id=revises_id,
+        )
+
+    def check_hypothesis(
+        self,
+        *,
+        hypothesis_id: str,
+        observation: str,
+        verdict: CheckVerdict,
+        source: CheckSource,
+    ) -> PersonHypothesis:
+        return self.hypotheses.check(
+            hypothesis_id=hypothesis_id,
+            observation=observation,
+            verdict=verdict,
+            source=source,
+        )
+
+    def list_hypotheses(self, *, person_id: str) -> list[PersonHypothesis]:
+        """Everything held about the person, outdated guesses included."""
+
+        return self.hypotheses.list_for(person_id)
+
+    def current_hypotheses(self, *, person_id: str) -> list[PersonHypothesis]:
+        """The guesses that may inform a reply now: recent, and not declined."""
+
+        if self._declined_hypotheses(person_id):
+            return []
+        return [item for item in self.hypotheses.list_for(person_id) if item.current]
+
+    def forget_hypothesis(self, *, hypothesis_id: str) -> dict[str, str]:
+        self.hypotheses.forget(hypothesis_id)
+        return {"forgotten": hypothesis_id}
+
+    def _declined_hypotheses(self, person_id: str) -> bool:
+        rows = self.db.fetchall(
+            """
+            SELECT deny_actions_json FROM person_boundaries
+            WHERE person_id = ? AND lifted_at IS NULL
+            """,
+            (person_id,),
+        )
+        return any(HYPOTHESIZE in json.loads(row["deny_actions_json"]) for row in rows)
 
     def get_person_model(self, *, person_id: str) -> PersonModel:
         self.refresh_snapshot(person_id)
@@ -396,7 +474,7 @@ class RelationshipStore:
                 (person_id,),
             )
         ]
-        preferences = self._salient_preferences(person_id, boundaries)
+        preferences = self._stated_preferences(person_id)
         summary = (
             snapshot["relationship_summary"]
             if snapshot
@@ -556,54 +634,23 @@ class RelationshipStore:
             return _normalize_topic(text)
         return None
 
-    def _salient_preferences(
-        self, person_id: str, boundaries: list[str]
-    ) -> list[PreferenceRecord]:
-        preferences: list[PreferenceRecord] = [
+    def _stated_preferences(self, person_id: str) -> list[PreferenceRecord]:
+        """Preferences the person confirmed themselves; guesses are not included."""
+
+        return [
             PreferenceRecord(
-                text="likes contextual continuity more than generic encouragement",
-                confidence=0.55,
-                evidence=["heuristic: default posture for relationship continuity"],
-                source="inferred",
+                text=item.statement,
+                confidence=0.95,
+                evidence=[
+                    check.observation
+                    for check in item.checks
+                    if check.verdict == "supports" and check.source == "person_said"
+                ],
+                source="explicit",
             )
-        ]
-        boundary_match = next(
-            (b for b in boundaries if "quiet" in b or "midnight" in b), None
-        )
-        if boundary_match:
-            preferences.insert(
-                0,
-                PreferenceRecord(
-                    text="prefers gentle brief nudges while working",
-                    confidence=0.78,
-                    evidence=[f"boundary: {boundary_match}"],
-                    source="inferred",
-                ),
-            )
-        else:
-            row = self.db.fetchone(
-                """
-                SELECT event_id
-                FROM events
-                WHERE person_id = ?
-                  AND kind = 'human_utterance'
-                  AND payload_json LIKE '%静か%'
-                ORDER BY ts DESC
-                LIMIT 1
-                """,
-                (person_id,),
-            )
-            if row:
-                preferences.insert(
-                    0,
-                    PreferenceRecord(
-                        text="prefers quieter interaction when focused",
-                        confidence=0.7,
-                        evidence=[f"utterance evidence: event={row['event_id']}"],
-                        source="inferred",
-                    ),
-                )
-        return preferences[:3]
+            for item in self.current_hypotheses(person_id=person_id)
+            if item.kind == "preference" and item.status == "confirmed"
+        ][:3]
 
 
 def _normalize_topic(text: str) -> str:

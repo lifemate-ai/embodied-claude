@@ -296,6 +296,18 @@ def _pick_must_lists(
         must_include.append(
             "respect the most recent interpretation shift (do not regress to old interpretation)"
         )
+    statuses = {item.status for item in ctx.person_hypotheses}
+    if "open" in statuses:
+        must_avoid.append("telling them what they feel, want, or need based on an open guess")
+        if user_text:
+            must_include.append(
+                "read this message for signs that an open guess is wrong, and record what "
+                "it shows with check_person_hypothesis"
+            )
+        else:
+            must_avoid.append("contacting them only to test a guess")
+    if "refuted" in statuses:
+        must_avoid.append("acting on a guess that turned out wrong")
     if primary_move == "write_private_reflection":
         must_include.append("explain why this was a reflection, not a nudge")
     if not user_text and primary_move != "stay_silent":

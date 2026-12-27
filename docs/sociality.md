@@ -96,6 +96,45 @@ Interpretation shifts are stored in `interpretation_shifts`. Their count and
 recent content feed later composition and add a do-not-regress constraint to
 future plans. Routine restatements are not shifts.
 
+## Guesses About the Person
+
+What someone feels or wants is theirs to say. When a reply has to rest on a
+guess about it, `record_person_hypothesis` keeps the guess in a form that can
+fail:
+
+```json
+{
+  "person_id": "kouta",
+  "kind": "want",
+  "statement": "Wants to be heard, not advised.",
+  "basis": "\"Too many meetings today, I'm worn out.\"",
+  "alternative": "Wants help cutting the meetings down.",
+  "wrong_if": "Asks what they should do about it."
+}
+```
+
+`compose_interaction_context_tool` returns open guesses in
+`person_hypotheses`, next to the rival reading, and the plan asks for the new
+message to be read for signs that they are wrong. Record the outcome with
+`check_person_hypothesis`:
+
+| | `person_said` | `observed` |
+|---|---|---|
+| `supports` | confirmed | stays open |
+| `contradicts` | refuted, and the same statement is not accepted again until it expires or they say otherwise | refuted if it was open |
+| `unclear` | no change | no change |
+
+The server does not judge the message; the agent does, so a paraphrase of a
+refuted guess is only caught by reading the list of wrong guesses in the prompt.
+
+A guess leaves the prompt after 12 hours for a feeling, 7 days for a want, 30
+for a belief or knowledge, and 90 for a preference. Guesses are omitted on the
+`x` channel and when `include_private` is false.
+
+If the person asks what is assumed about them, show `list_person_hypotheses`.
+`forget_person_hypothesis` deletes one, and a boundary with
+`deny_actions=["hypothesize"]` stops them altogether.
+
 ## Why Daybook Fields Can Be Empty
 
 `append_daybook` summarizes social events, but its `concrete_events`,
@@ -149,6 +188,10 @@ fabricate daybook entries afterward.
 - `suggest_followup`
 - `record_boundary`
 - `lift_boundary`
+- `record_person_hypothesis`
+- `check_person_hypothesis`
+- `list_person_hypotheses`
+- `forget_person_hypothesis`
 
 ### Joint attention
 

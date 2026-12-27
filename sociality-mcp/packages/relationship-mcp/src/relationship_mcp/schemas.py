@@ -54,6 +54,44 @@ class PreferenceRecord(BaseModel):
     source: Literal["explicit", "inferred", "seeded"] = "inferred"
 
 
+HypothesisKind = Literal["feeling", "want", "belief", "knowledge", "preference"]
+HypothesisStatus = Literal["open", "confirmed", "refuted"]
+CheckVerdict = Literal["supports", "contradicts", "unclear"]
+CheckSource = Literal["person_said", "observed"]
+
+
+class HypothesisCheck(BaseModel):
+    """What the person said or did afterwards, and how it bore on the guess."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    observation: str
+    verdict: CheckVerdict
+    source: CheckSource
+    ts: str
+
+
+class PersonHypothesis(BaseModel):
+    """A guess about another mind, kept together with what would disprove it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    person_id: str
+    kind: HypothesisKind
+    statement: str
+    basis: str
+    alternative: str
+    wrong_if: str
+    status: HypothesisStatus
+    # False once too old to say anything about the person now.
+    current: bool
+    revises_id: str | None = None
+    created_at: str
+    updated_at: str
+    checks: list[HypothesisCheck] = Field(default_factory=list)
+
+
 class PersonModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

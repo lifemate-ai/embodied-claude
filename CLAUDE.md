@@ -203,6 +203,9 @@ uv run pytest <project-dir>/tests -v
 | `list_open_loops` / `suggest_followup` | person_id..., context? | 継続性のある follow-up を返す |
 | `record_boundary` | person_id, kind, rule, source_text, deny_actions? | 人ごとの境界を保存。`deny_actions`（例: `["say"]`）に挙げた行動は `evaluate_action` が拒否する。条件付きの境界は空のままにすると、判定時に文面だけ提示される |
 | `lift_boundary` | boundary_id, source_text | 本人が取り下げた境界を解除（記録は残る） |
+| `record_person_hypothesis` | person_id, kind, statement, basis, alternative, wrong_if, revises_id? | 相手の気持ち・望み・考え・知識・好みの推測を仮説として保存。別の読み方と「何があれば外れか」が必須。聞けば済むことは本人に聞く |
+| `check_person_hypothesis` | hypothesis_id, observation, verdict, source | 次の発話や行動と照合。`confirmed` にできるのは本人の言葉（`person_said`）だけ。沈黙や否定しなかったことは `unclear` |
+| `list_person_hypotheses` / `forget_person_hypothesis` | person_id / hypothesis_id | 本人に聞かれたら推測を全部見せる / 本人の希望で完全に削除。推測自体を断られたら `record_boundary` の `deny_actions=["hypothesize"]` |
 
 ### joint-attention tools（共同注意）
 
