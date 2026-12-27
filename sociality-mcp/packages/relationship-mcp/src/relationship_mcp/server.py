@@ -7,7 +7,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
-from .schemas import CheckSource, CheckVerdict, HypothesisKind
+from .schemas import EvidenceSource, ReadingUpdate
 from .store import RelationshipStore
 
 mcp = FastMCP("relationship-mcp")
@@ -119,7 +119,7 @@ def record_boundary(
     continuous_listen. Pass only what they actually said; "say" also covers
     "speak_loud". If the rule holds only sometimes ("not while I'm working"),
     leave it empty: the rule is then shown on each evaluation and not enforced.
-    "hypothesize" stops guesses about what they think or feel.
+    "model_mind" stops us modelling what they think or feel.
     """
 
     return _store().record_boundary(
@@ -143,84 +143,61 @@ def lift_boundary(boundary_id: str, source_text: str) -> dict[str, str]:
 
 
 @mcp.tool()
-def record_person_hypothesis(
+def observe_person(
     person_id: str,
-    kind: HypothesisKind,
-    statement: str,
-    basis: str,
-    alternative: str,
-    wrong_if: str,
-    revises_id: str | None = None,
-) -> dict[str, Any]:
-    """Keep a guess about what someone feels, wants, believes, knows, or prefers.
-
-    Only for a guess that would change how you treat them. If they told you
-    outright, there is nothing to guess; if asking is easy, ask.
-
-    ``basis`` is what they said or did, not your reading of it. ``alternative``
-    is another reading that fits the same basis. ``wrong_if`` is what they might
-    say or do that would show the guess is wrong. When a guess turned out wrong
-    and you have a better one, pass the old id as ``revises_id``.
-    """
-
-    return _store().record_hypothesis(
-        person_id=person_id,
-        kind=kind,
-        statement=statement,
-        basis=basis,
-        alternative=alternative,
-        wrong_if=wrong_if,
-        revises_id=revises_id,
-    ).model_dump(mode="json")
-
-
-@mcp.tool()
-def check_person_hypothesis(
-    hypothesis_id: str,
     observation: str,
-    verdict: CheckVerdict,
-    source: CheckSource,
-) -> dict[str, Any]:
-    """Hold a guess against what the person said or did after it was made.
+    updates: list[ReadingUpdate],
+    source: EvidenceSource = "observed",
+) -> list[dict[str, Any]]:
+    """Update your model of what someone feels, wants, believes, knows, or prefers.
 
-    Look for the ``wrong_if`` first. ``source="person_said"`` means they spoke to
-    this point themselves, and ``observation`` quotes them; only that can confirm
-    a guess. ``observed`` is behaviour you interpreted, which can count against a
-    guess but never settles it. Silence, politeness, or a change of subject is
-    ``unclear``, and so is not having denied it.
-    """
+    Call it whenever a message or action tells you something, spoken or not. Read
+    between the lines as people do: tone, brevity, what they skip, what they come
+    back to, how they took your last reply. You need not be sure, and need not
+    ask; put the doubt in ``strength``.
 
-    return _store().check_hypothesis(
-        hypothesis_id=hypothesis_id,
-        observation=observation,
-        verdict=verdict,
-        source=source,
-    ).model_dump(mode="json")
+    ``observation`` is what they said or did. ``source`` is "person_said" when
+    they spoke to the point themselves, otherwise "observed". Each update names a
+    held reading by ``reading_id``, or a new one by ``kind`` (feeling, want,
+    belief, knowledge, preference) and ``statement``. ``direction`` is supports or
+    contradicts; ``strength`` is weak, moderate, or strong. A polite "I'm fine" is
+    weak.
 
-
-@mcp.tool()
-def list_person_hypotheses(person_id: str) -> list[dict[str, Any]]:
-    """List every guess held about a person, with its basis and checks.
-
-    Show them this when they ask what you assume about them.
+    One observation can move several readings, rival ones included. When a reading
+    turns out wrong, contradict it and add the better one in the same call.
     """
 
     return [
         item.model_dump(mode="json")
-        for item in _store().list_hypotheses(person_id=person_id)
+        for item in _store().observe_person(
+            person_id=person_id, observation=observation, source=source, updates=updates
+        )
     ]
 
 
 @mcp.tool()
-def forget_person_hypothesis(hypothesis_id: str) -> dict[str, str]:
-    """Delete a guess and its checks for good, when the person asks for that.
+def list_person_readings(person_id: str) -> list[dict[str, Any]]:
+    """List how you read a person, with confidence and the evidence behind it.
 
-    A guess that was merely wrong should be checked as ``contradicts`` instead,
-    so it is not made again. If they want no guesses at all, record a boundary
-    with ``deny_actions=["hypothesize"]``.
+    Show them this when they ask what you think of them.
     """
 
-    return _store().forget_hypothesis(hypothesis_id=hypothesis_id)
+    return [
+        item.model_dump(mode="json")
+        for item in _store().list_readings(person_id=person_id)
+    ]
+
+
+@mcp.tool()
+def forget_person_reading(reading_id: str) -> dict[str, str]:
+    """Delete a reading and its evidence for good, when the person asks for that.
+
+    A reading that was merely wrong is corrected with ``observe_person``. If they
+    want no such model at all, record a boundary with
+    ``deny_actions=["model_mind"]``.
+    """
+
+    return _store().forget_reading(reading_id=reading_id)
 
 
 def main() -> None:

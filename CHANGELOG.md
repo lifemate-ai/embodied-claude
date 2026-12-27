@@ -4,20 +4,19 @@ All notable changes to embodied-claude are documented here.
 
 ## [Unreleased]
 
-Guesses about what a person feels, wants, believes, knows, or prefers can now be
-kept as hypotheses with `record_person_hypothesis`. Each needs what it is based
-on, another reading, and what would show it is wrong. The next message is
-checked against it (`check_person_hypothesis`): only the person's own words
-confirm a guess, their denial blocks the same guess from being made again, and
-guesses expire. The person can see them, have them deleted, or decline them
-altogether. Migration 016 adds the tables.
+`observe_person` keeps a running model of what a person feels, wants, believes,
+knows, and prefers. It moves on unspoken cues as well as words, each weighted by
+strength, and the result shapes the next plan without waiting for confirmation.
+What the person says outright outweighs what was inferred, readings fade with
+time, and kinds of reading that keep proving wrong for someone are trusted less.
+`list_person_readings` shows the model, `forget_person_reading` deletes from it,
+and `deny_actions=["model_mind"]` turns it off. Migration 016 adds the tables.
 
-`get_person_model` no longer invents preferences. It credited everyone with
-"likes contextual continuity more than generic encouragement" and read others
-into a single word such as 静か. `salient_preferences` now holds only what the
-person confirmed, so it is empty until they do.
+`get_person_model` no longer credits everyone with "likes contextual continuity
+more than generic encouragement" or reads a preference into a single word such as
+静か. `salient_preferences` comes from that model instead, with its confidence.
 
-The `tom` prompt asks for several readings instead of one inferred feeling.
+The `tom` prompt asks for the likeliest reading and a rival, then to act on it.
 
 **Upgrading.** Migrations 014 and 015 run on first start. 014 rewrites stored
 timestamps in `social.db` to UTC (same instant, different spelling), and 015

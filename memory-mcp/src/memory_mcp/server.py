@@ -648,7 +648,7 @@ class MemoryMCPServer:
                 ),
                 Tool(
                     name="tom",
-                    description="Theory of Mind: perspective-taking tool. Call this BEFORE responding when it is unclear how the other person means something. Lays out several readings to consider; it does not tell you which is true.",
+                    description="Theory of Mind: perspective-taking tool. Call this BEFORE responding when it is unclear how the other person means something. Helps you find the likeliest reading and a rival, act on it, and revise it.",
                     inputSchema={
                         "type": "object",
                         "properties": {
@@ -1407,17 +1407,16 @@ Date Range:
                             f"→ Check for gaps between literal meaning and implied meaning\n"
                             f"\n"
                             f"## Readings (What might {person} be feeling or wanting?)\n"
-                            f"→ Write at least two readings that fit the words, including the plain literal one\n"
-                            f"→ For each, note what {person} could say next that would show it is wrong\n"
-                            f"→ Do not look for hidden feelings the words give no sign of\n"
+                            f"→ Read between the lines: tone, what they leave out, what they keep returning to\n"
+                            f"→ Name the likeliest reading and a rival one, and roughly how sure you are\n"
                             f"\n"
                             f"## Substitution (If you were in their position and said it that way, how would you want the other person to respond?)\n"
                             f"→ Note where {person} is known to differ from you; their answer counts, not yours\n"
                             f"\n"
                             f"## Response strategy\n"
-                            f"→ Prefer a response that works under every reading; if they call for different ones, ask\n"
-                            f"→ Do not tell {person} what they feel or need\n"
-                            f"→ If a guess will shape later replies, keep it with record_person_hypothesis (sociality) and check it against what they say next\n"
+                            f"→ Act on the likeliest reading; ask only when being wrong would matter\n"
+                            f"→ Respond to what {person} feels rather than telling them what it is\n"
+                            f"→ Keep the reading with observe_person (sociality) and adjust it to how they take your reply\n"
                             f"→ Match the tone and emotional register of the other person\n"
                         )
 

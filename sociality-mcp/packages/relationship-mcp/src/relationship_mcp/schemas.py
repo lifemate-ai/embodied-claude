@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class CommitmentRecord(BaseModel):
@@ -54,42 +54,56 @@ class PreferenceRecord(BaseModel):
     source: Literal["explicit", "inferred", "seeded"] = "inferred"
 
 
-HypothesisKind = Literal["feeling", "want", "belief", "knowledge", "preference"]
-HypothesisStatus = Literal["open", "confirmed", "refuted"]
-CheckVerdict = Literal["supports", "contradicts", "unclear"]
-CheckSource = Literal["person_said", "observed"]
+ReadingKind = Literal["feeling", "want", "belief", "knowledge", "preference"]
+EvidenceSource = Literal["observed", "person_said"]
+EvidenceDirection = Literal["supports", "contradicts"]
+EvidenceStrength = Literal["weak", "moderate", "strong"]
 
 
-class HypothesisCheck(BaseModel):
-    """What the person said or did afterwards, and how it bore on the guess."""
+class ReadingUpdate(BaseModel):
+    """What one observation says about one reading, new or already held."""
 
     model_config = ConfigDict(extra="forbid")
 
+    reading_id: str | None = None
+    kind: ReadingKind | None = None
+    statement: str | None = None
+    direction: EvidenceDirection = "supports"
+    strength: EvidenceStrength = "moderate"
+
+    @model_validator(mode="after")
+    def _names_a_reading(self) -> ReadingUpdate:
+        if self.reading_id is None and not (self.kind and (self.statement or "").strip()):
+            raise ValueError("give a reading_id, or a kind and statement for a new reading")
+        return self
+
+
+class ReadingEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     observation: str
-    verdict: CheckVerdict
-    source: CheckSource
+    source: EvidenceSource
+    direction: EvidenceDirection
+    strength: EvidenceStrength
+    confidence_before: float
     ts: str
 
 
-class PersonHypothesis(BaseModel):
-    """A guess about another mind, kept together with what would disprove it."""
+class PersonReading(BaseModel):
+    """Something we take to be true of a person's mind, and how sure we are now."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     person_id: str
-    kind: HypothesisKind
+    kind: ReadingKind
     statement: str
-    basis: str
-    alternative: str
-    wrong_if: str
-    status: HypothesisStatus
-    # False once too old to say anything about the person now.
-    current: bool
-    revises_id: str | None = None
+    confidence: float = Field(ge=0.0, le=1.0)
+    # True once time has worn it down to "don't know".
+    faded: bool
     created_at: str
     updated_at: str
-    checks: list[HypothesisCheck] = Field(default_factory=list)
+    evidence: list[ReadingEvidence] = Field(default_factory=list)
 
 
 class PersonModel(BaseModel):

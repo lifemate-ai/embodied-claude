@@ -14,13 +14,12 @@ Tools:
 - `suggest_followup`
 - `record_boundary`
 - `lift_boundary`
-- `record_person_hypothesis`
-- `check_person_hypothesis`
-- `list_person_hypotheses`
-- `forget_person_hypothesis`
+- `observe_person`
+- `list_person_readings`
+- `forget_person_reading`
 
-The last four keep guesses about a person's mind open to correction; see
-[Guesses About the Person](../../../docs/sociality.md#guesses-about-the-person).
+The last three keep a running model of what a person feels and wants; see
+[Reading the Person](../../../docs/sociality.md#reading-the-person).
 
 `suggest_followup` returns a ready-made `text` in plain Japanese by default. Set
 `RELATIONSHIP_TONE=kansai` for the original Kansai phrasing (unknown values fall

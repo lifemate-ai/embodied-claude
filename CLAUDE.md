@@ -203,9 +203,8 @@ uv run pytest <project-dir>/tests -v
 | `list_open_loops` / `suggest_followup` | person_id..., context? | 継続性のある follow-up を返す |
 | `record_boundary` | person_id, kind, rule, source_text, deny_actions? | 人ごとの境界を保存。`deny_actions`（例: `["say"]`）に挙げた行動は `evaluate_action` が拒否する。条件付きの境界は空のままにすると、判定時に文面だけ提示される |
 | `lift_boundary` | boundary_id, source_text | 本人が取り下げた境界を解除（記録は残る） |
-| `record_person_hypothesis` | person_id, kind, statement, basis, alternative, wrong_if, revises_id? | 相手の気持ち・望み・考え・知識・好みの推測を仮説として保存。別の読み方と「何があれば外れか」が必須。聞けば済むことは本人に聞く |
-| `check_person_hypothesis` | hypothesis_id, observation, verdict, source | 次の発話や行動と照合。`confirmed` にできるのは本人の言葉（`person_said`）だけ。沈黙や否定しなかったことは `unclear` |
-| `list_person_hypotheses` / `forget_person_hypothesis` | person_id / hypothesis_id | 本人に聞かれたら推測を全部見せる / 本人の希望で完全に削除。推測自体を断られたら `record_boundary` の `deny_actions=["hypothesize"]` |
+| `observe_person` | person_id, observation, updates, source? | 発言・口調・行動・言わなかったことから、相手の気持ち・望み・考え・知識・好みのモデルを更新。`updates` は `{kind, statement}` か `{reading_id}` に `direction`（supports / contradicts）と `strength`（weak / moderate / strong）。確信がなくても弱い手がかりとして入れる。本人への確認は要らない |
+| `list_person_readings` / `forget_person_reading` | person_id / reading_id | 相手をどう読んでいるかを確度・根拠付きで返す / 本人の希望で削除。モデル化自体を断られたら `record_boundary` の `deny_actions=["model_mind"]` |
 
 ### joint-attention tools（共同注意）
 

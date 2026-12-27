@@ -1,5 +1,7 @@
 """Integration tests for the unified sociality MCP facade."""
 
+import asyncio
+
 from freezegun import freeze_time
 
 from sociality_mcp import server
@@ -182,22 +184,22 @@ def test_boundary_recorded_through_the_facade_gates_and_can_be_lifted():
     assert server.evaluate_action(**query)["decision"] == "allow"
 
 
-def test_sociality_facade_corrects_a_guess_from_the_next_message():
-    guess = server.record_person_hypothesis(
-        person_id="kouta",
-        kind="want",
-        statement="助言より、ただ聞いてほしい",
-        basis="「今日は会議多くて疲れた」",
-        alternative="会議を減らす方法を相談したい",
-        wrong_if="どうすればいいか聞いてくる",
+def test_sociality_facade_updates_the_model_of_a_person():
+    async def call(name, arguments):
+        # Through the MCP layer, so the nested update schema is exercised too.
+        await server.mcp.call_tool(name, arguments)
+        return server.list_person_readings("kouta")
+
+    [reading] = asyncio.run(
+        call(
+            "observe_person",
+            {
+                "person_id": "kouta",
+                "observation": "返事が短く、ため息をついた",
+                "updates": [{"kind": "feeling", "statement": "疲れている"}],
+            },
+        )
     )
-    checked = server.check_person_hypothesis(
-        hypothesis_id=guess["id"],
-        observation="「どう減らしたらいい？」",
-        verdict="contradicts",
-        source="person_said",
-    )
-    assert checked["status"] == "refuted"
-    assert [item["id"] for item in server.list_person_hypotheses("kouta")] == [guess["id"]]
-    server.forget_person_hypothesis(guess["id"])
-    assert server.list_person_hypotheses("kouta") == []
+    assert reading["confidence"] > 0.6
+    server.forget_person_reading(reading["id"])
+    assert server.list_person_readings("kouta") == []

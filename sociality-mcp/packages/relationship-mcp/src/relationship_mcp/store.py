@@ -17,7 +17,6 @@ from social_core import (
     utc_now,
 )
 
-from .hypotheses import HypothesisStore
 from .inference import (
     FUTURE_MARKERS,
     STRESS_KEYWORDS,
@@ -25,21 +24,21 @@ from .inference import (
     suggest_followup_text,
     summarize_relationship,
 )
+from .readings import ReadingStore
 from .schemas import (
-    CheckSource,
-    CheckVerdict,
     CommitmentRecord,
-    HypothesisKind,
+    EvidenceSource,
     OpenLoopRecord,
-    PersonHypothesis,
     PersonModel,
+    PersonReading,
     PreferenceRecord,
+    ReadingUpdate,
     RitualRecord,
     SuggestionRecord,
 )
 
-# Not an outward action: denying it stops guesses about the person's mind.
-HYPOTHESIZE = "hypothesize"
+# Not an outward action: denying it stops us modelling the person's mind.
+MODEL_MIND = "model_mind"
 
 # Action types ``evaluate_action`` receives, so a boundary can name what it forbids.
 # A misspelt name would be stored and never match, hence the check on write.
@@ -58,7 +57,7 @@ BOUNDARY_ACTIONS = frozenset(
         "see",
         "listen",
         "continuous_listen",
-        HYPOTHESIZE,
+        MODEL_MIND,
     }
 )
 
@@ -69,7 +68,7 @@ class RelationshipStore:
     def __init__(self, path: str | Path | None = None, db: SocialDB | None = None) -> None:
         self.db = db or SocialDB(path)
         self.events = EventStore(self.db)
-        self.hypotheses = HypothesisStore(self.db)
+        self.readings = ReadingStore(self.db)
 
     def close(self) -> None:
         self.db.close()
@@ -295,12 +294,12 @@ class RelationshipStore:
                 },
             )
         )
-        gated = [action for action in deny_actions if action != HYPOTHESIZE]
+        gated = [action for action in deny_actions if action != MODEL_MIND]
         enforcement = []
         if gated:
             enforcement.append(f"evaluate_action denies: {', '.join(gated)}")
-        if HYPOTHESIZE in deny_actions:
-            enforcement.append("no guesses about this person are recorded or used")
+        if MODEL_MIND in deny_actions:
+            enforcement.append("what this person thinks or feels is not modelled")
         return {
             "boundary_id": boundary_id,
             "enforcement": "; ".join(enforcement)
@@ -342,62 +341,43 @@ class RelationshipStore:
         )
         return {"boundary_id": boundary_id}
 
-    def record_hypothesis(
+    def observe_person(
         self,
         *,
         person_id: str,
-        kind: HypothesisKind,
-        statement: str,
-        basis: str,
-        alternative: str,
-        wrong_if: str,
-        revises_id: str | None = None,
-    ) -> PersonHypothesis:
-        if self._declined_hypotheses(person_id):
-            raise ValueError(f"{person_id} asked not to be guessed about; ask them instead")
-        self._ensure_person(person_id)
-        return self.hypotheses.record(
-            person_id=person_id,
-            kind=kind,
-            statement=statement,
-            basis=basis,
-            alternative=alternative,
-            wrong_if=wrong_if,
-            revises_id=revises_id,
-        )
-
-    def check_hypothesis(
-        self,
-        *,
-        hypothesis_id: str,
         observation: str,
-        verdict: CheckVerdict,
-        source: CheckSource,
-    ) -> PersonHypothesis:
-        return self.hypotheses.check(
-            hypothesis_id=hypothesis_id,
-            observation=observation,
-            verdict=verdict,
-            source=source,
+        source: EvidenceSource,
+        updates: list[ReadingUpdate],
+    ) -> list[PersonReading]:
+        """Shift what we take to be on the person's mind by one observation."""
+
+        if self._declined_readings(person_id):
+            raise ValueError(f"{person_id} asked not to have their mind modelled")
+        self._ensure_person(person_id)
+        return self.readings.observe(
+            person_id=person_id, observation=observation, source=source, updates=updates
         )
 
-    def list_hypotheses(self, *, person_id: str) -> list[PersonHypothesis]:
-        """Everything held about the person, outdated guesses included."""
+    def list_readings(self, *, person_id: str) -> list[PersonReading]:
+        """Everything held about the person, faded readings included."""
 
-        return self.hypotheses.list_for(person_id)
+        return self.readings.list_for(person_id)
 
-    def current_hypotheses(self, *, person_id: str) -> list[PersonHypothesis]:
-        """The guesses that may inform a reply now: recent, and not declined."""
+    def current_readings(self, *, person_id: str) -> list[PersonReading]:
+        """The readings that still say something, surest first."""
 
-        if self._declined_hypotheses(person_id):
+        if self._declined_readings(person_id):
             return []
-        return [item for item in self.hypotheses.list_for(person_id) if item.current]
+        return sorted(
+            (item for item in self.readings.list_for(person_id) if not item.faded),
+            key=lambda item: -abs(item.confidence - 0.5),
+        )
 
-    def forget_hypothesis(self, *, hypothesis_id: str) -> dict[str, str]:
-        self.hypotheses.forget(hypothesis_id)
-        return {"forgotten": hypothesis_id}
+    def forget_reading(self, *, reading_id: str) -> dict[str, str]:
+        self.readings.forget(reading_id)
+        return {"forgotten": reading_id}
 
-    def _declined_hypotheses(self, person_id: str) -> bool:
+    def _declined_readings(self, person_id: str) -> bool:
         rows = self.db.fetchall(
             """
             SELECT deny_actions_json FROM person_boundaries
@@ -405,7 +385,7 @@ class RelationshipStore:
             """,
             (person_id,),
         )
-        return any(HYPOTHESIZE in json.loads(row["deny_actions_json"]) for row in rows)
+        return any(MODEL_MIND in json.loads(row["deny_actions_json"]) for row in rows)
 
     def get_person_model(self, *, person_id: str) -> PersonModel:
         self.refresh_snapshot(person_id)
@@ -474,7 +454,7 @@ class RelationshipStore:
                 (person_id,),
             )
         ]
-        preferences = self._stated_preferences(person_id)
+        preferences = self._likely_preferences(person_id)
         summary = (
             snapshot["relationship_summary"]
             if snapshot
@@ -634,22 +614,20 @@ class RelationshipStore:
             return _normalize_topic(text)
         return None
 
-    def _stated_preferences(self, person_id: str) -> list[PreferenceRecord]:
-        """Preferences the person confirmed themselves; guesses are not included."""
-
+    def _likely_preferences(self, person_id: str) -> list[PreferenceRecord]:
         return [
             PreferenceRecord(
                 text=item.statement,
-                confidence=0.95,
-                evidence=[
-                    check.observation
-                    for check in item.checks
-                    if check.verdict == "supports" and check.source == "person_said"
-                ],
-                source="explicit",
+                confidence=item.confidence,
+                evidence=[entry.observation for entry in item.evidence],
+                source=(
+                    "explicit"
+                    if any(entry.source == "person_said" for entry in item.evidence)
+                    else "inferred"
+                ),
             )
-            for item in self.current_hypotheses(person_id=person_id)
-            if item.kind == "preference" and item.status == "confirmed"
+            for item in self.current_readings(person_id=person_id)
+            if item.kind == "preference" and item.confidence > 0.5
         ][:3]
 
 

@@ -92,44 +92,47 @@ Interpretation shifts are stored in `interpretation_shifts`. Their count and
 recent content feed later composition and add a do-not-regress constraint to
 future plans. Routine restatements are not shifts.
 
-## Guesses About the Person
+## Reading the Person
 
-What someone feels or wants is theirs to say. When a reply has to rest on a
-guess about it, `record_person_hypothesis` keeps the guess in a form that can
-fail:
+People rarely spell out what they feel or want. `observe_person` updates a model
+of it from whatever there is: tone, brevity, what they skip, how they took the
+last reply, and what they say.
 
 ```json
 {
   "person_id": "kouta",
-  "kind": "want",
-  "statement": "Wants to be heard, not advised.",
-  "basis": "\"Too many meetings today, I'm worn out.\"",
-  "alternative": "Wants help cutting the meetings down.",
-  "wrong_if": "Asks what they should do about it."
+  "observation": "Answered in one word and changed the subject.",
+  "source": "observed",
+  "updates": [
+    {"kind": "want", "statement": "Wants to drop the topic.", "strength": "strong"},
+    {"reading_id": "reading_...", "direction": "contradicts", "strength": "weak"}
+  ]
 }
 ```
 
-`compose_interaction_context_tool` returns open guesses in
-`person_hypotheses`, next to the rival reading, and the plan asks for the new
-message to be read for signs that they are wrong. Record the outcome with
-`check_person_hypothesis`:
+The agent does the perceiving; the server keeps the sums:
 
-| | `person_said` | `observed` |
-|---|---|---|
-| `supports` | confirmed | stays open |
-| `contradicts` | refuted, and the same statement is not accepted again until it expires or they say otherwise | refuted if it was open |
-| `unclear` | no change | no change |
+- Every observation moves a reading's confidence by its strength. Unspoken cues
+  add up on their own; nothing waits for the person to confirm it.
+- What they say counts for more, and a plain correction replaces what was
+  inferred. A polite "I'm fine" is `weak` and only softens it.
+- Readings fade towards "don't know": half their weight goes in 6 hours for a
+  feeling, 4 days for a want, 30 days for a belief, 60 for knowledge, and 120
+  for a preference.
+- When the person speaks to something that had been read from cues, it counts as
+  right or wrong. The more often one kind of reading was wrong for this person,
+  the less the next cue of that kind counts.
+- Confidence stays between 0.05 and 0.95, so any reading can be turned around.
 
-The server does not judge the message; the agent does, so a paraphrase of a
-refuted guess is only caught by reading the list of wrong guesses in the prompt.
+`compose_interaction_context_tool` returns the eight surest in `person_readings`,
+and the plan asks for the likely ones to shape the reply and for each new message
+to update the model. The strengths, half-lives, and thresholds are starting
+values chosen by hand, not fitted to conversations.
 
-A guess leaves the prompt after 12 hours for a feeling, 7 days for a want, 30
-for a belief or knowledge, and 90 for a preference. Guesses are omitted on the
-`x` channel and when `include_private` is false.
-
-If the person asks what is assumed about them, show `list_person_hypotheses`.
-`forget_person_hypothesis` deletes one, and a boundary with
-`deny_actions=["hypothesize"]` stops them altogether.
+Readings are omitted on the `x` channel and when `include_private` is false.
+`list_person_readings` shows the person how they are read,
+`forget_person_reading` deletes a reading, and a boundary with
+`deny_actions=["model_mind"]` stops the modelling.
 
 ## Why Daybook Fields Can Be Empty
 
@@ -182,10 +185,9 @@ fabricate daybook entries afterward.
 - `suggest_followup`
 - `record_boundary`
 - `lift_boundary`
-- `record_person_hypothesis`
-- `check_person_hypothesis`
-- `list_person_hypotheses`
-- `forget_person_hypothesis`
+- `observe_person`
+- `list_person_readings`
+- `forget_person_reading`
 
 ### Joint attention
 
