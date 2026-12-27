@@ -220,6 +220,24 @@ def test_the_hook_matcher_covers_exactly_the_tools_the_gate_checks() -> None:
             assert not classify(tool, {})[0], tool
 
 
+def test_heartbeat_permissions_leave_out_what_a_person_should_confirm() -> None:
+    held_back = {
+        "mcp__memory__delete_memory",
+        "mcp__sociality__record_consent",
+        "mcp__sociality__lift_boundary",
+        "mcp__x-mcp__post_tweet",
+        "mcp__x-mcp__delete_tweet",
+    }
+    for name in (".claude/settings.json", ".claude/settings.example.json"):
+        config = json.loads((ROOT / name).read_text(encoding="utf-8"))
+        allow = config["permissions"]["allow"]
+        assert {"mcp__memory__recall", "mcp__tts__say", "mcp__wifi-cam__see"} <= set(allow)
+        assert not held_back & set(allow)
+        # A bare server name or wildcard would let the held-back tools in.
+        assert all(re.fullmatch(r"mcp__[\w-]+__\w+", r) for r in allow if r.startswith("mcp__"))
+        assert not any(rule.startswith(("Bash", "Write", "PowerShell")) for rule in allow)
+
+
 def test_ci_uses_the_locked_root_workspace() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert 'python-version: "3.13"' in workflow

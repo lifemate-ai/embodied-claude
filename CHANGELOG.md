@@ -34,8 +34,10 @@ allowed one per turn step, so registering two calendar entries failed on the
 second. `boundary-hook` replaces it: nothing is announced, and only speech,
 posts, notifications, camera, and microphone calls are checked, against their
 actual input. The old hook also approved every tool it let through; the new one
-leaves that to Claude Code, so **a heartbeat needs its tools in
-`permissions.allow`**.
+leaves that to Claude Code. `.claude/settings.json` now lists the tools a
+heartbeat uses in `permissions.allow`; posting to X, deleting memories, changing
+consent or boundaries, and shell commands are not among them, so **add those to
+`.claude/settings.local.json` if a heartbeat should do them unattended**.
 
 `consciousness-mcp/`, its benchmark and design notes, `/consolidate`, the
 morning briefing, and the `[individual-kernel]` settings go with it. An existing

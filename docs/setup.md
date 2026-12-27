@@ -64,7 +64,15 @@ and check speech, posts, notifications, camera, and microphone calls against
 `socialPolicy.toml` and recorded boundaries. File edits, shell commands,
 calendar entries, and every other tool are left to Claude Code's own
 permissions. The hooks deny but never approve, so a headless run needs its
-tools listed in `permissions.allow`.
+tools listed in `permissions.allow`. The same file lists what a heartbeat uses:
+the memory, desire, sociality, camera, speech, temperature, and X search tools,
+web search, and edits to `TODO.md`, `ROUTINES.md`, `diary/`, and `notes/`.
+
+Left out on purpose, because nobody is there to confirm: posting or deleting on
+X, `delete_memory`, `record_consent`, `lift_boundary`, shell commands, and edits
+to any other file. Add the ones you want unattended to
+`.claude/settings.local.json`. Entries match the server names setup writes; a
+renamed server such as `wifi-cam-2f` needs its own.
 
 The hooks run `uv run --directory ${CLAUDE_PROJECT_DIR} ...`. If they fire with
 a project root that is not this repository -- for example when settings were

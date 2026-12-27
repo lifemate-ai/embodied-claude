@@ -210,8 +210,8 @@ subsystem.
 ## Autonomous Runtime
 
 Claude Code hooks check speech, social posts, notifications, camera, and
-microphone calls. They never approve a tool, so list the tools a heartbeat may
-use in `permissions.allow`.
+microphone calls. They never approve a tool; what a heartbeat may use is listed in
+`permissions.allow` in the same file. Posting to X is not on that list.
 
 Autonomous heartbeat operation is optional. Review
 [`autonomous-action.sample.sh`](./autonomous-action.sample.sh) and the

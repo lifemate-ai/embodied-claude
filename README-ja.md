@@ -186,8 +186,8 @@ package の test と lint も同じ root environment から実行します。sub
 ## Autonomous runtime
 
 Claude Code hooks は、発話、投稿、通知、カメラ、マイクの操作を確認します。
-tool を許可することはないので、heartbeat で使う tool は `permissions.allow` に
-列挙してください。
+tool を許可することはありません。heartbeat で使う tool は同じ file の
+`permissions.allow` に列挙してあり、X への投稿は含みません。
 
 autonomous heartbeat は任意です。有効にする前に
 [`autonomous-action.sample.sh`](./autonomous-action.sample.sh) と privacy/boundary
