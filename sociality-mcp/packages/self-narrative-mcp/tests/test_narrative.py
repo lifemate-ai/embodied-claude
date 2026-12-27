@@ -145,3 +145,27 @@ def test_self_summary_names_the_configured_agent(monkeypatch):
 
     monkeypatch.setenv("SELF_NAME", "Kokone")
     assert build_self_summary(None, [], []).startswith("Kokone keeps")
+
+
+def test_daybook_day_is_a_day_in_the_policy_timezone(tmp_path):
+    """01:30 in Tokyo belongs to that date, though it is still the day before in UTC."""
+    from self_narrative_mcp.store import SelfNarrativeStore
+
+    store = SelfNarrativeStore(tmp_path / "tz.db", policy_timezone="Asia/Tokyo")
+    try:
+        store.events.ingest(
+            SocialEventCreate(
+                ts="2026-04-15T01:30:00+09:00",
+                source="voice",
+                kind="human_utterance",
+                person_id="kouta",
+                confidence=0.95,
+                payload={"text": "おやすみ"},
+            )
+        )
+        daybook = store.append_daybook()
+        assert daybook.day == "2026-04-15"
+        assert len(daybook.evidence_event_ids) == 1
+        assert not store.append_daybook(day="2026-04-14").evidence_event_ids
+    finally:
+        store.close()

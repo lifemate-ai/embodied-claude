@@ -1,5 +1,8 @@
 """Tests for relationship abstractions."""
 
+import pytest
+from freezegun import freeze_time
+
 from relationship_mcp.inference import suggest_followup_text
 from relationship_mcp.store import RelationshipStore
 
@@ -71,6 +74,7 @@ def test_completed_commitment_disappears_from_active_list(store):
     assert all(commitment.id != created["commitment_id"] for commitment in model.active_commitments)
 
 
+@freeze_time("2026-04-15T10:30:00Z")
 def test_person_model_stays_compact_and_followup_uses_same_day_disclosure(store):
     store.upsert_person(
         person_id="kouta", canonical_name="水島宏太", aliases=["こうちゃん"], role="companion"
@@ -157,3 +161,40 @@ def test_intent_and_topic_do_not_depend_on_the_tone(monkeypatch):
         assert [reason for _, reason, _, _ in suggestions] == [
             reason for _, reason, _, _ in _suggestions(monkeypatch, "kansai")
         ]
+
+
+def test_records_are_stamped_with_the_present(store):
+    with freeze_time("2026-04-15T10:00:00Z"):
+        store.create_commitment(person_id="kouta", text="x", due_at=None, source="chat")
+        event = store.events.fetch_events(person_id="kouta")[0]
+    assert event.ts == "2026-04-15T10:00:00+00:00"
+
+
+def test_boundary_rejects_an_action_name_that_would_never_match(store):
+    with pytest.raises(ValueError, match="voice"):
+        store.record_boundary(
+            person_id="kouta",
+            kind="communication",
+            rule="声をかけない",
+            source_text="声かけんといて",
+            deny_actions=["voice"],
+        )
+
+
+def test_boundary_reports_whether_it_is_enforced(store):
+    base = {"person_id": "kouta", "kind": "communication", "source_text": "..."}
+    reminder = store.record_boundary(**base, rule="仕事中は声をかけない")
+    enforced = store.record_boundary(**base, rule="声をかけない", deny_actions=["say"])
+    assert reminder["enforcement"].startswith("reminder only")
+    assert "say" in enforced["enforcement"]
+
+
+def test_lifted_boundary_leaves_the_person_model(store):
+    created = store.record_boundary(
+        person_id="kouta", kind="communication", rule="声をかけない", source_text="..."
+    )
+    store.lift_boundary(boundary_id=created["boundary_id"], source_text="もう話しかけてええよ")
+
+    assert store.get_person_model(person_id="kouta").boundaries == []
+    with pytest.raises(ValueError):
+        store.lift_boundary(boundary_id=created["boundary_id"], source_text="again")

@@ -14,6 +14,7 @@ from social_core import (
     confidence_from_evidence,
     ensure_iso8601,
     parse_timestamp,
+    utc_now,
 )
 
 from .policy import SocialPolicy, in_quiet_hours, load_policy
@@ -28,6 +29,8 @@ ROUTINE_WORDS = ("meeting", "会議", "dentist", "sleep", "commute", "routine")
 PUBLISHING_ACTIONS = frozenset(
     {"post_image", "post_text", "post_tweet", "post_video", "share_image", "publish"}
 )
+
+PERSON_FACING_ACTIONS = PUBLISHING_ACTIONS | {"say", "speak_loud", "nudge_human"}
 
 
 class BoundaryStore:
@@ -60,9 +63,7 @@ class BoundaryStore:
     ) -> dict[str, str]:
         self._ensure_person(person_id)
         consent_id = f"consent_{uuid.uuid4().hex[:10]}"
-        created_at = ensure_iso8601(
-            self.events.get_latest_timestamp(person_id=person_id) or "2026-01-01T12:00:00+00:00"
-        )
+        created_at = utc_now()
         with self.db.transaction() as connection:
             connection.execute(
                 """
@@ -98,11 +99,7 @@ class BoundaryStore:
     ) -> EvaluateActionResult:
         context = context or {}
         payload_preview = payload_preview or {}
-        ts = str(
-            context.get("time_local")
-            or self.events.get_latest_timestamp(person_id=person_id)
-            or "2026-01-01T12:00:00+00:00"
-        )
+        ts = str(context.get("time_local") or utc_now())
         reasons: list[str] = []
         alternatives: list[str] = []
         decision = "allow"
@@ -128,6 +125,22 @@ class BoundaryStore:
             decision = "deny"
             reasons.append(f"person-specific rule avoids {action_type}")
             alternatives.append("switch to a quieter channel")
+
+        reminders: list[str] = []
+        for boundary_id, rule_text, denied in self._recorded_boundaries(person_id):
+            quoted = f'recorded boundary {boundary_id} ("{rule_text}")'
+            if action_type in denied or (action_type == "speak_loud" and "say" in denied):
+                publishing = action_type in PUBLISHING_ACTIONS
+                if publishing or not high_urgency:
+                    decision = "deny"
+                    reasons.append(f"{quoted} denies {action_type}")
+                    alternatives.append("respect it, or ask the person whether it still holds")
+                    hard_deny = hard_deny or publishing
+                else:
+                    reasons.append(f"{quoted} would deny {action_type}")
+            elif not denied and action_type in PERSON_FACING_ACTIONS:
+                # Whether a free-text rule applies right now is not decided here.
+                reminders.append(f"{quoted} is not enforced; check whether it applies")
 
         zones = self.policy.privacy_zones_for(
             zone_name=context.get("zone") or context.get("zone_name"),
@@ -185,7 +198,7 @@ class BoundaryStore:
                 "run review_social_post first, then pass context.reviewed=true"
             )
 
-        recent_nudges = self._recent_nudge_count(person_id)
+        recent_nudges = self._recent_nudge_count(person_id, ts)
         max_nudges = self.policy.global_policy.max_nudges_per_hour
         if (
             recent_nudges >= max_nudges
@@ -199,7 +212,7 @@ class BoundaryStore:
         topic = str(payload_preview.get("topic") or payload_preview.get("text") or "")
         if (
             topic
-            and self._recent_topic_repeats(person_id, topic)
+            and self._recent_topic_repeats(person_id, topic, ts)
             and action_type in {"say", "nudge_human"}
             and not high_urgency
         ):
@@ -211,7 +224,11 @@ class BoundaryStore:
             return EvaluateActionResult(
                 decision="allow_with_override",
                 confidence=0.91,
-                reasons=["urgent health/safety context overrides quieter social rules", *reasons],
+                reasons=[
+                    "urgent health/safety context overrides quieter social rules",
+                    *reasons,
+                    *reminders,
+                ],
                 safer_alternatives=alternatives,
                 nudge_style=nudge_style,
             )
@@ -224,7 +241,7 @@ class BoundaryStore:
         return EvaluateActionResult(
             decision=decision,
             confidence=confidence,
-            reasons=reasons or ["no matching boundary rule fired"],
+            reasons=[*(reasons or ["no matching boundary rule fired"]), *reminders],
             safer_alternatives=alternatives,
             nudge_style=nudge_style,
         )
@@ -276,11 +293,26 @@ class BoundaryStore:
             return None
         return bool(row["value"])
 
-    def _recent_nudge_count(self, person_id: str | None) -> int:
-        latest_ts = self.events.get_latest_timestamp(person_id=person_id)
-        since = None
-        if latest_ts:
-            since = ensure_iso8601(parse_timestamp(latest_ts) - timedelta(hours=1))
+    def _recorded_boundaries(self, person_id: str | None) -> list[tuple[str, str, list[str]]]:
+        """``(boundary_id, rule, deny_actions)`` for boundaries still in force."""
+
+        if person_id is None:
+            return []
+        rows = self.db.fetchall(
+            """
+            SELECT boundary_id, rule, deny_actions_json FROM person_boundaries
+            WHERE person_id = ? AND lifted_at IS NULL
+            ORDER BY created_at DESC
+            """,
+            (person_id,),
+        )
+        return [
+            (row["boundary_id"], row["rule"], json.loads(row["deny_actions_json"]))
+            for row in rows
+        ]
+
+    def _recent_nudge_count(self, person_id: str | None, ts: str) -> int:
+        since = ensure_iso8601(parse_timestamp(ts) - timedelta(hours=1))
         events = self.events.fetch_events(person_id=person_id, since=since, limit=100)
         count = 0
         for event in events:
@@ -292,11 +324,8 @@ class BoundaryStore:
                 count += 1
         return count
 
-    def _recent_topic_repeats(self, person_id: str | None, topic: str) -> bool:
-        latest_ts = self.events.get_latest_timestamp(person_id=person_id)
-        since = None
-        if latest_ts:
-            since = ensure_iso8601(parse_timestamp(latest_ts) - timedelta(hours=1))
+    def _recent_topic_repeats(self, person_id: str | None, topic: str, ts: str) -> bool:
+        since = ensure_iso8601(parse_timestamp(ts) - timedelta(hours=1))
         events = self.events.fetch_events(person_id=person_id, since=since, limit=50)
         normalized = topic.lower()
         for event in events:
@@ -311,7 +340,7 @@ class BoundaryStore:
             is not None
         ):
             return
-        now = ensure_iso8601(self.events.get_latest_timestamp() or "2026-01-01T12:00:00+00:00")
+        now = utc_now()
         with self.db.transaction() as connection:
             connection.execute(
                 """

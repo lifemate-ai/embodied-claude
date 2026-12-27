@@ -78,7 +78,7 @@ def compose_interaction_context(
             person_name = person_model.get("canonical_name") or person_model.get("person_id")
         open_loops = [
             OpenLoopSummary(
-                loop_id=item.get("loop_id", ""),
+                loop_id=item["id"],
                 topic=item.get("topic", ""),
                 status=item.get("status", ""),
                 updated_at=item.get("updated_at"),
@@ -89,12 +89,12 @@ def compose_interaction_context(
         ]
         commitments = [
             CommitmentSummary(
-                commitment_id=item.get("commitment_id", ""),
-                text=item.get("text", ""),
+                commitment_id=item["id"],
+                text=item["text"],
                 due_at=item.get("due_at"),
-                status=item.get("status", ""),
+                status="active",
             )
-            for item in (person_model or {}).get("commitments", [])
+            for item in (person_model or {}).get("active_commitments", [])
         ]
         followups = _collect_followups(relationship_store, payload.person_id, payload.user_text)
 
@@ -174,6 +174,7 @@ def compose_interaction_context(
         dominant_desire=dominant_desire,
         desires=desires,
         open_loops=open_loops,
+        commitments=commitments,
         relevant_memories=relevant_memories,
         current_field=current_field,
     )
@@ -413,6 +414,7 @@ def _build_prompt_summary(
     dominant_desire: str | None,
     desires: dict[str, Any],
     open_loops: list[OpenLoopSummary],
+    commitments: list[CommitmentSummary],
     relevant_memories: list[RelevantMemoryRef],
     current_field: dict[str, Any] | None,
 ) -> str:
@@ -432,6 +434,16 @@ def _build_prompt_summary(
         f"Open loops: {', '.join(loop.topic for loop in open_loops[:3])}."
         if open_loops
         else "No tracked open loops."
+    )
+    commitment_text = (
+        "Active commitments: "
+        + ", ".join(
+            f"{item.text} (due {item.due_at})" if item.due_at else item.text
+            for item in commitments[:3]
+        )
+        + "."
+        if commitments
+        else "No active commitments."
     )
     quiet_text = (
         "Policy quiet hours are ACTIVE — prefer private, non-voice, non-interruptive moves."
@@ -453,7 +465,7 @@ def _build_prompt_summary(
     )
     return (
         f"Now {local_time} • {who} seems {availability}, {activity}, phase={phase}. "
-        f"{desire_text} {open_loop_text} {quiet_text} {memory_text} {field_text} "
+        f"{desire_text} {open_loop_text} {commitment_text} {quiet_text} {memory_text} {field_text} "
         f"Recent agent experiences: {len(agent_state.recent_experiences)}; "
         f"interpretation_shifts so far: {agent_state.interpretation_shifts}."
     ).strip()

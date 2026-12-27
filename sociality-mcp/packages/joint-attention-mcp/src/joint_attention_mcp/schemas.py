@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from social_core import ensure_iso8601
 
 
 class CameraPose(BaseModel):
@@ -44,6 +45,11 @@ class SceneParse(BaseModel):
     scene_summary: str
     people: list[ScenePerson] = Field(default_factory=list)
     objects: list[SceneObject] = Field(default_factory=list)
+
+    @field_validator("ts")
+    @classmethod
+    def _normalize_ts(cls, value: str) -> str:
+        return ensure_iso8601(value)
 
 
 class ReferenceMatch(BaseModel):

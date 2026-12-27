@@ -24,7 +24,7 @@ from joint_attention_mcp.store import JointAttentionStore
 from mcp.server.fastmcp import FastMCP
 from relationship_mcp.store import RelationshipStore
 from self_narrative_mcp.store import SelfNarrativeStore
-from social_core import SocialDB, companion_id
+from social_core import SocialDB, companion_id, utc_now
 from social_state_mcp.inference import should_interrupt_result, turn_taking_state
 from social_state_mcp.inference import (
     summarize_social_context as build_social_context_summary,
@@ -62,7 +62,9 @@ def _stores() -> SocialityStores:
         relationship=RelationshipStore(db=db),
         joint_attention=JointAttentionStore(db=db),
         boundary=BoundaryStore(db=db),
-        self_narrative=SelfNarrativeStore(db=db),
+        self_narrative=SelfNarrativeStore(
+            db=db, policy_timezone=policy.global_policy.timezone
+        ),
         orchestrator=InteractionOrchestratorStore(db=db),
         policy_timezone=policy.global_policy.timezone,
     )
@@ -131,9 +133,8 @@ def should_interrupt(
 def get_turn_taking_state(person_id: str | None = None) -> dict[str, Any]:
     """Infer whether the current conversational turn belongs to the model or the human."""
 
-    reference_ts = _stores().social_state.events.get_latest_timestamp(person_id=person_id)
     events = _stores().social_state.events.fetch_events(person_id=person_id, limit=100)
-    return turn_taking_state(events, reference_ts=reference_ts).model_dump(mode="json")
+    return turn_taking_state(events, reference_ts=utc_now()).model_dump(mode="json")
 
 
 @mcp.tool()
@@ -239,15 +240,41 @@ def suggest_followup(person_id: str, context: str) -> dict[str, Any]:
 
 
 @mcp.tool()
-def record_boundary(person_id: str, kind: str, rule: str, source_text: str) -> dict[str, str]:
-    """Record a person-specific communication boundary."""
+def record_boundary(
+    person_id: str,
+    kind: str,
+    rule: str,
+    source_text: str,
+    deny_actions: list[str] | None = None,
+) -> dict[str, str]:
+    """Record a person-specific communication boundary, in the person's own terms.
+
+    ``deny_actions`` lists what the person ruled out, and ``evaluate_action`` then
+    denies it: say, speak_loud, nudge_human, post_tweet, post_text, post_image,
+    post_video, share_image, publish, camera_motion, see, listen,
+    continuous_listen. Pass only what they actually said; "say" also covers
+    "speak_loud". If the rule holds only sometimes ("not while I'm working"),
+    leave it empty: the rule is then shown on each evaluation and not enforced.
+    """
 
     return _stores().relationship.record_boundary(
         person_id=person_id,
         kind=kind,
         rule=rule,
         source_text=source_text,
+        deny_actions=deny_actions,
     )
+
+
+@mcp.tool()
+def lift_boundary(boundary_id: str, source_text: str) -> dict[str, str]:
+    """Withdraw a recorded boundary, only when the person themselves took it back.
+
+    ``source_text`` is what they said. The id is returned by record_boundary and
+    quoted in evaluate_action's reasons.
+    """
+
+    return _stores().relationship.lift_boundary(boundary_id=boundary_id, source_text=source_text)
 
 
 @mcp.tool()
@@ -351,7 +378,8 @@ def review_social_post(
     person_mentions = person_mentions or []
     for pid in person_mentions:
         rows = stores.db.connect().execute(
-            "SELECT rule FROM person_boundaries WHERE person_id = ? AND kind = 'privacy'",
+            "SELECT rule FROM person_boundaries "
+            "WHERE person_id = ? AND kind = 'privacy' AND lifted_at IS NULL",
             (pid,),
         ).fetchall()
         for row in rows:

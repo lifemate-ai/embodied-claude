@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from boundary_mcp.schemas import QuietModeState
+from freezegun import freeze_time
 
 from interaction_orchestrator_mcp.compose import compose_interaction_context
 from interaction_orchestrator_mcp.plan import plan_response
@@ -273,7 +275,8 @@ class TestPlan:
     def test_autonomous_with_dominant_desire_is_bounded(self, stores, monkeypatch, tmp_path):
         _seed_dominant_desire(monkeypatch, tmp_path)
         _pin_quiet_hours(monkeypatch, stores, active=False)
-        ctx = _compose(stores, user_text=None, channel="autonomous")
+        with freeze_time("2026-04-19T05:00:00Z"):  # 14:00 JST
+            ctx = _compose(stores, user_text=None, channel="autonomous")
         plan = plan_response(
             PlanResponseInput(interaction_context=ctx, user_text=None)
         )
@@ -294,3 +297,68 @@ class TestPlan:
         assert plan.primary_move == "write_private_reflection"
         assert plan.voice is not None
         assert plan.voice.speak is False
+
+
+class TestReplyWhenAddressed:
+    """do_not_interrupt limits what the agent starts, never whether it answers."""
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "胸が痛い、助けて",
+            "消えたい",
+            "眠れない。ちょっと話聞いてほしい",
+            "おやすみ",
+            "集中したいから静かにして",
+        ],
+    )
+    @pytest.mark.parametrize("now", ["2026-04-18T17:00:00Z", "2026-04-19T05:00:00Z"])
+    def test_a_person_speaking_is_always_answered(self, stores, text, now):
+        with freeze_time(now):  # 02:00 and 14:00 JST
+            stores["relationship"].ingest_interaction(
+                person_id="kouta", channel="chat", direction="human_to_ai", text=text, ts=now
+            )
+            ctx = _compose(stores, user_text=text)
+            plan = plan_response(PlanResponseInput(interaction_context=ctx, user_text=text))
+
+        assert plan.primary_move in {"answer_directly", "ask_one_clarifying_question"}
+        assert plan.initiative.level != "none"
+
+    def test_a_night_reply_stays_off_the_speaker(self, stores):
+        with freeze_time("2026-04-18T17:00:00Z"):
+            ctx = _compose(stores, user_text="眠れない。ちょっと話聞いてほしい")
+            plan = plan_response(
+                PlanResponseInput(
+                    interaction_context=ctx, user_text="眠れない。ちょっと話聞いてほしい"
+                )
+            )
+        assert not (plan.voice and plan.voice.speak)
+        assert "camera_speaker_audio" in plan.initiative.forbidden_actions
+
+
+def test_commitments_and_open_loops_reach_the_prompt(stores):
+    relationship = stores["relationship"]
+    created = relationship.create_commitment(
+        person_id="kouta",
+        text="21時に薬をリマインド",
+        due_at="2026-04-19T21:00:00+09:00",
+        source="conversation",
+    )
+    relationship.ingest_interaction(
+        person_id="kouta",
+        channel="chat",
+        direction="human_to_ai",
+        text="明日の会議の資料どうしよう？",
+        ts="2026-04-19T14:00:00+09:00",
+    )
+    ctx = _compose(stores, user_text="やあ")
+
+    assert [c.commitment_id for c in ctx.commitments_due] == [created["commitment_id"]]
+    assert ctx.commitments_due[0].status == "active"
+    assert "21時に薬をリマインド" in ctx.compact_prompt_block
+    assert [loop.loop_id for loop in ctx.open_loops] == [
+        loop.id for loop in relationship.list_open_loops(person_id="kouta")
+    ]
+
+    relationship.complete_commitment(created["commitment_id"])
+    assert _compose(stores, user_text="やあ").commitments_due == []

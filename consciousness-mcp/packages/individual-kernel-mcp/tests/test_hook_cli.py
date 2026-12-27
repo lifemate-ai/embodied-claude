@@ -64,6 +64,23 @@ def _run_hook(
     return json.loads(result.stdout)
 
 
+def test_repeating_the_same_words_is_recorded_each_time(tmp_path) -> None:
+    from individual_kernel_mcp.hook_cli import user_prompt_submit
+
+    db = SocialDB(tmp_path / "social.db")
+    producer = TickProducer(db)
+    for prompt in ("うん", "続けて", "うん"):
+        user_prompt_submit({"prompt": prompt, "session_id": "session-1"}, producer)
+    texts = [
+        json.loads(row["payload_json"])["text"]
+        for row in db.fetchall(
+            "SELECT payload_json FROM events WHERE kind = 'human_utterance' ORDER BY event_seq"
+        )
+    ]
+    db.close()
+    assert texts == ["うん", "続けて", "うん"]
+
+
 def test_user_prompt_hook_emits_official_additional_context_shape(tmp_path) -> None:
     result = _run_hook(
         tmp_path,

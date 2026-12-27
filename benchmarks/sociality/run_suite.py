@@ -46,7 +46,11 @@ def main(fixtures_dir: str) -> None:
                 outputs.append(
                     {
                         "scenario": scenario,
-                        "state": social_state.get_social_state(window_seconds=900, person_id="kouta").model_dump(mode="json"),
+                        "state": social_state.get_social_state(
+                            window_seconds=900,
+                            person_id="kouta",
+                            reference_ts=fixture["events"][-1]["ts"],
+                        ).model_dump(mode="json"),
                     }
                 )
             elif scenario == "two_mugs":

@@ -201,7 +201,8 @@ uv run pytest <project-dir>/tests -v
 | `get_person_model` | person_id | 好み、約束、未解決ループ、境界を返す |
 | `create_commitment` / `complete_commitment` | person_id..., commitment_id | 約束管理 |
 | `list_open_loops` / `suggest_followup` | person_id..., context? | 継続性のある follow-up を返す |
-| `record_boundary` | person_id, kind, rule, source_text | 人ごとの境界を保存 |
+| `record_boundary` | person_id, kind, rule, source_text, deny_actions? | 人ごとの境界を保存。`deny_actions`（例: `["say"]`）に挙げた行動は `evaluate_action` が拒否する。条件付きの境界は空のままにすると、判定時に文面だけ提示される |
+| `lift_boundary` | boundary_id, source_text | 本人が取り下げた境界を解除（記録は残る） |
 
 ### joint-attention tools（共同注意）
 
@@ -287,7 +288,8 @@ file/network side effect は committed field と matching intention がない限
 2. 応答前（テキスト・音声どちらも）: committed field 付きで
    `compose_interaction_context_tool` → `plan_response_tool`。
    plan の `primary_move` が `stay_silent` / `defer` なら黙って応答しない。`voice.speak=false`
-   を勝手に覆さへん。`must_avoid` と `must_include` を必ず守る。
+   を勝手に覆さへん。静寂時間や do_not_interrupt は自分から話しかけるのを控える規則で、
+   話しかけられた時（`user_text` あり）に黙る理由にはならない。`must_avoid` と `must_include` を必ず守る。
 3. 外向き tool の直前に `propose_field_action` でツール名と予測を一つ登録する。
    `PreToolUse` の field / intention / boundary / bottleneck 判定を迂回しない。
 4. `PostToolUse` / `PostToolUseFailure` で actual outcome と prediction mismatch を閉じ、

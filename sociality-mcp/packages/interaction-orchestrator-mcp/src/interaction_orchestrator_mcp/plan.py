@@ -46,7 +46,6 @@ def plan_response(payload: PlanResponseInput) -> ResponsePlan:
         ctx=ctx,
         user_text=user_text,
         phase=phase,
-        availability=availability,
         quiet_active=quiet_active,
         is_autonomous=is_autonomous,
     )
@@ -93,7 +92,6 @@ def _pick_primary_move(
     ctx: InteractionContext,
     user_text: str,
     phase: str,
-    availability: str,
     quiet_active: bool,
     is_autonomous: bool,
 ) -> tuple[PrimaryMove, str]:
@@ -118,16 +116,9 @@ def _pick_primary_move(
             "answer_directly",
             "The human has a recent direct question; a reply is socially appropriate.",
         )
-    if availability == "do_not_interrupt" and quiet_active:
-        return (
-            "defer",
-            "Policy quiet hours plus do_not_interrupt availability — defer non-urgent moves.",
-        )
-    if availability == "do_not_interrupt":
-        return (
-            "stay_silent",
-            "Availability signals do_not_interrupt; staying silent avoids social cost.",
-        )
+    # Quiet hours and do_not_interrupt limit what the agent starts. The person
+    # is speaking here, so neither is a reason to leave them unanswered; they
+    # still keep the reply off the speaker (see _pick_voice).
     if user_text.endswith(("?", "？")) or "どう" in user_text or "教えて" in user_text:
         return (
             "answer_directly",
