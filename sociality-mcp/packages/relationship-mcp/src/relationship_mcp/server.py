@@ -7,6 +7,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from .schemas import EvidenceSource, ReadingUpdate
 from .store import RelationshipStore
 
 mcp = FastMCP("relationship-mcp")
@@ -118,6 +119,7 @@ def record_boundary(
     continuous_listen. Pass only what they actually said; "say" also covers
     "speak_loud". If the rule holds only sometimes ("not while I'm working"),
     leave it empty: the rule is then shown on each evaluation and not enforced.
+    "model_mind" stops us modelling what they think or feel.
     """
 
     return _store().record_boundary(
@@ -138,6 +140,64 @@ def lift_boundary(boundary_id: str, source_text: str) -> dict[str, str]:
     """
 
     return _store().lift_boundary(boundary_id=boundary_id, source_text=source_text)
+
+
+@mcp.tool()
+def observe_person(
+    person_id: str,
+    observation: str,
+    updates: list[ReadingUpdate],
+    source: EvidenceSource = "observed",
+) -> list[dict[str, Any]]:
+    """Update your model of what someone feels, wants, believes, knows, or prefers.
+
+    Call it whenever a message or action tells you something, spoken or not. Read
+    between the lines as people do: tone, brevity, what they skip, what they come
+    back to, how they took your last reply. You need not be sure, and need not
+    ask; put the doubt in ``strength``.
+
+    ``observation`` is what they said or did. ``source`` is "person_said" when
+    they spoke to the point themselves, otherwise "observed". Each update names a
+    held reading by ``reading_id``, or a new one by ``kind`` (feeling, want,
+    belief, knowledge, preference) and ``statement``. ``direction`` is supports or
+    contradicts; ``strength`` is weak, moderate, or strong. A polite "I'm fine" is
+    weak.
+
+    One observation can move several readings, rival ones included. When a reading
+    turns out wrong, contradict it and add the better one in the same call.
+    """
+
+    return [
+        item.model_dump(mode="json")
+        for item in _store().observe_person(
+            person_id=person_id, observation=observation, source=source, updates=updates
+        )
+    ]
+
+
+@mcp.tool()
+def list_person_readings(person_id: str) -> list[dict[str, Any]]:
+    """List how you read a person, with confidence and the evidence behind it.
+
+    Show them this when they ask what you think of them.
+    """
+
+    return [
+        item.model_dump(mode="json")
+        for item in _store().list_readings(person_id=person_id)
+    ]
+
+
+@mcp.tool()
+def forget_person_reading(reading_id: str) -> dict[str, str]:
+    """Delete a reading and its evidence for good, when the person asks for that.
+
+    A reading that was merely wrong is corrected with ``observe_person``. If they
+    want no such model at all, record a boundary with
+    ``deny_actions=["model_mind"]``.
+    """
+
+    return _store().forget_reading(reading_id=reading_id)
 
 
 def main() -> None:

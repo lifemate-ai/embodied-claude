@@ -14,6 +14,12 @@ Tools:
 - `suggest_followup`
 - `record_boundary`
 - `lift_boundary`
+- `observe_person`
+- `list_person_readings`
+- `forget_person_reading`
+
+The last three keep a running model of what a person feels and wants; see
+[Reading the Person](../../../docs/sociality.md#reading-the-person).
 
 `suggest_followup` returns a ready-made `text` in plain Japanese by default. Set
 `RELATIONSHIP_TONE=kansai` for the original Kansai phrasing (unknown values fall

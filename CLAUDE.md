@@ -203,6 +203,8 @@ uv run pytest <project-dir>/tests -v
 | `list_open_loops` / `suggest_followup` | person_id..., context? | 継続性のある follow-up を返す |
 | `record_boundary` | person_id, kind, rule, source_text, deny_actions? | 人ごとの境界を保存。`deny_actions`（例: `["say"]`）に挙げた行動は `evaluate_action` が拒否する。条件付きの境界は空のままにすると、判定時に文面だけ提示される |
 | `lift_boundary` | boundary_id, source_text | 本人が取り下げた境界を解除（記録は残る） |
+| `observe_person` | person_id, observation, updates, source? | 発言・口調・行動・言わなかったことから、相手の気持ち・望み・考え・知識・好みのモデルを更新。`updates` は `{kind, statement}` か `{reading_id}` に `direction`（supports / contradicts）と `strength`（weak / moderate / strong）。確信がなくても弱い手がかりとして入れる。本人への確認は要らない |
+| `list_person_readings` / `forget_person_reading` | person_id / reading_id | 相手をどう読んでいるかを確度・根拠付きで返す / 本人の希望で削除。モデル化自体を断られたら `record_boundary` の `deny_actions=["model_mind"]` |
 
 ### joint-attention tools（共同注意）
 

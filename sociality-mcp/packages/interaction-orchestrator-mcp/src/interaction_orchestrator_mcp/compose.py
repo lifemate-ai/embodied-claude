@@ -6,6 +6,7 @@ from typing import Any
 
 from boundary_mcp.store import BoundaryStore
 from joint_attention_mcp.store import JointAttentionStore
+from relationship_mcp.schemas import PersonReading
 from relationship_mcp.store import RelationshipStore
 from self_narrative_mcp.store import SelfNarrativeStore
 from social_core import DEFAULT_POLICY_TIMEZONE, companion_id, local_view, utc_now
@@ -61,6 +62,7 @@ def compose_interaction_context(
     open_loops: list[OpenLoopSummary] = []
     commitments: list[CommitmentSummary] = []
     followups: list[FollowupSuggestion] = []
+    readings: list[PersonReading] = []
     if payload.person_id:
         person_model = _optional_dict(
             relationship_store, "get_person_model", person_id=payload.person_id
@@ -88,6 +90,9 @@ def compose_interaction_context(
             for item in (person_model or {}).get("active_commitments", [])
         ]
         followups = _collect_followups(relationship_store, payload.person_id, payload.user_text)
+        # How we read someone is not material for a public post.
+        if payload.include_private and payload.channel != "x":
+            readings = relationship_store.current_readings(person_id=payload.person_id)[:8]
 
     self_summary_dict = _optional_dict(self_narrative_store, "get_self_summary")
     active_arcs = _optional_list(self_narrative_store, "list_active_arcs")
@@ -166,6 +171,7 @@ def compose_interaction_context(
     )
 
     compact_prompt_block = _compact_block(
+        readings=readings,
         prompt_summary=prompt_summary,
         response_contract=response_contract,
         relevant_memories=relevant_memories,
@@ -184,6 +190,7 @@ def compose_interaction_context(
         person_model=person_model,
         open_loops=open_loops,
         commitments_due=commitments,
+        person_readings=readings,
         suggested_followups=followups,
         self_summary=self_summary_dict,
         active_arcs=list(active_arcs),
@@ -437,8 +444,19 @@ def _build_prompt_summary(
     ).strip()
 
 
+def _reading_line(item: PersonReading) -> str:
+    if item.confidence >= 0.75:
+        label = "likely"
+    elif item.confidence > 0.5:
+        label = "maybe"
+    else:
+        label = "probably not"
+    return f"[{label} {item.confidence:.2f} {item.kind} {item.id}] {item.statement}"
+
+
 def _compact_block(
     *,
+    readings: list[PersonReading],
     prompt_summary: str,
     response_contract: ResponseContract,
     relevant_memories: list[RelevantMemoryRef],
@@ -469,6 +487,9 @@ def _compact_block(
         "[response_contract]",
         *contract_lines,
     ]
+    if readings:
+        sections.append("[how_you_read_them]")
+        sections.extend(_reading_line(item) for item in readings)
     if memory_lines:
         sections.append("[relevant_memories]")
         sections.extend(memory_lines)

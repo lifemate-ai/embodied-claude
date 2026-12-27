@@ -92,6 +92,48 @@ Interpretation shifts are stored in `interpretation_shifts`. Their count and
 recent content feed later composition and add a do-not-regress constraint to
 future plans. Routine restatements are not shifts.
 
+## Reading the Person
+
+People rarely spell out what they feel or want. `observe_person` updates a model
+of it from whatever there is: tone, brevity, what they skip, how they took the
+last reply, and what they say.
+
+```json
+{
+  "person_id": "kouta",
+  "observation": "Answered in one word and changed the subject.",
+  "source": "observed",
+  "updates": [
+    {"kind": "want", "statement": "Wants to drop the topic.", "strength": "strong"},
+    {"reading_id": "reading_...", "direction": "contradicts", "strength": "weak"}
+  ]
+}
+```
+
+The agent does the perceiving; the server keeps the sums:
+
+- Every observation moves a reading's confidence by its strength. Unspoken cues
+  add up on their own; nothing waits for the person to confirm it.
+- What they say counts for more, and a plain correction replaces what was
+  inferred. A polite "I'm fine" is `weak` and only softens it.
+- Readings fade towards "don't know": half their weight goes in 6 hours for a
+  feeling, 4 days for a want, 30 days for a belief, 60 for knowledge, and 120
+  for a preference.
+- When the person speaks to something that had been read from cues, it counts as
+  right or wrong. The more often one kind of reading was wrong for this person,
+  the less the next cue of that kind counts.
+- Confidence stays between 0.05 and 0.95, so any reading can be turned around.
+
+`compose_interaction_context_tool` returns the eight surest in `person_readings`,
+and the plan asks for the likely ones to shape the reply and for each new message
+to update the model. The strengths, half-lives, and thresholds are starting
+values chosen by hand, not fitted to conversations.
+
+Readings are omitted on the `x` channel and when `include_private` is false.
+`list_person_readings` shows the person how they are read,
+`forget_person_reading` deletes a reading, and a boundary with
+`deny_actions=["model_mind"]` stops the modelling.
+
 ## Why Daybook Fields Can Be Empty
 
 `append_daybook` summarizes social events, but its `concrete_events`,
@@ -143,6 +185,9 @@ fabricate daybook entries afterward.
 - `suggest_followup`
 - `record_boundary`
 - `lift_boundary`
+- `observe_person`
+- `list_person_readings`
+- `forget_person_reading`
 
 ### Joint attention
 

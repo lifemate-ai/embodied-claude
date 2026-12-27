@@ -24,14 +24,21 @@ from .inference import (
     suggest_followup_text,
     summarize_relationship,
 )
+from .readings import ReadingStore
 from .schemas import (
     CommitmentRecord,
+    EvidenceSource,
     OpenLoopRecord,
     PersonModel,
+    PersonReading,
     PreferenceRecord,
+    ReadingUpdate,
     RitualRecord,
     SuggestionRecord,
 )
+
+# Not an outward action: denying it stops us modelling the person's mind.
+MODEL_MIND = "model_mind"
 
 # Action types ``evaluate_action`` receives, so a boundary can name what it forbids.
 # A misspelt name would be stored and never match, hence the check on write.
@@ -50,6 +57,7 @@ BOUNDARY_ACTIONS = frozenset(
         "see",
         "listen",
         "continuous_listen",
+        MODEL_MIND,
     }
 )
 
@@ -60,6 +68,7 @@ class RelationshipStore:
     def __init__(self, path: str | Path | None = None, db: SocialDB | None = None) -> None:
         self.db = db or SocialDB(path)
         self.events = EventStore(self.db)
+        self.readings = ReadingStore(self.db)
 
     def close(self) -> None:
         self.db.close()
@@ -285,13 +294,16 @@ class RelationshipStore:
                 },
             )
         )
+        gated = [action for action in deny_actions if action != MODEL_MIND]
+        enforcement = []
+        if gated:
+            enforcement.append(f"evaluate_action denies: {', '.join(gated)}")
+        if MODEL_MIND in deny_actions:
+            enforcement.append("what this person thinks or feels is not modelled")
         return {
             "boundary_id": boundary_id,
-            "enforcement": (
-                f"evaluate_action denies: {', '.join(deny_actions)}"
-                if deny_actions
-                else "reminder only: evaluate_action shows this rule but denies nothing"
-            ),
+            "enforcement": "; ".join(enforcement)
+            or "reminder only: evaluate_action shows this rule but denies nothing",
         }
 
     def lift_boundary(self, *, boundary_id: str, source_text: str) -> dict[str, str]:
@@ -328,6 +340,52 @@ class RelationshipStore:
             )
         )
         return {"boundary_id": boundary_id}
+
+    def observe_person(
+        self,
+        *,
+        person_id: str,
+        observation: str,
+        source: EvidenceSource,
+        updates: list[ReadingUpdate],
+    ) -> list[PersonReading]:
+        """Shift what we take to be on the person's mind by one observation."""
+
+        if self._declined_readings(person_id):
+            raise ValueError(f"{person_id} asked not to have their mind modelled")
+        self._ensure_person(person_id)
+        return self.readings.observe(
+            person_id=person_id, observation=observation, source=source, updates=updates
+        )
+
+    def list_readings(self, *, person_id: str) -> list[PersonReading]:
+        """Everything held about the person, faded readings included."""
+
+        return self.readings.list_for(person_id)
+
+    def current_readings(self, *, person_id: str) -> list[PersonReading]:
+        """The readings that still say something, surest first."""
+
+        if self._declined_readings(person_id):
+            return []
+        return sorted(
+            (item for item in self.readings.list_for(person_id) if not item.faded),
+            key=lambda item: -abs(item.confidence - 0.5),
+        )
+
+    def forget_reading(self, *, reading_id: str) -> dict[str, str]:
+        self.readings.forget(reading_id)
+        return {"forgotten": reading_id}
+
+    def _declined_readings(self, person_id: str) -> bool:
+        rows = self.db.fetchall(
+            """
+            SELECT deny_actions_json FROM person_boundaries
+            WHERE person_id = ? AND lifted_at IS NULL
+            """,
+            (person_id,),
+        )
+        return any(MODEL_MIND in json.loads(row["deny_actions_json"]) for row in rows)
 
     def get_person_model(self, *, person_id: str) -> PersonModel:
         self.refresh_snapshot(person_id)
@@ -396,7 +454,7 @@ class RelationshipStore:
                 (person_id,),
             )
         ]
-        preferences = self._salient_preferences(person_id, boundaries)
+        preferences = self._likely_preferences(person_id)
         summary = (
             snapshot["relationship_summary"]
             if snapshot
@@ -556,54 +614,21 @@ class RelationshipStore:
             return _normalize_topic(text)
         return None
 
-    def _salient_preferences(
-        self, person_id: str, boundaries: list[str]
-    ) -> list[PreferenceRecord]:
-        preferences: list[PreferenceRecord] = [
+    def _likely_preferences(self, person_id: str) -> list[PreferenceRecord]:
+        return [
             PreferenceRecord(
-                text="likes contextual continuity more than generic encouragement",
-                confidence=0.55,
-                evidence=["heuristic: default posture for relationship continuity"],
-                source="inferred",
-            )
-        ]
-        boundary_match = next(
-            (b for b in boundaries if "quiet" in b or "midnight" in b), None
-        )
-        if boundary_match:
-            preferences.insert(
-                0,
-                PreferenceRecord(
-                    text="prefers gentle brief nudges while working",
-                    confidence=0.78,
-                    evidence=[f"boundary: {boundary_match}"],
-                    source="inferred",
+                text=item.statement,
+                confidence=item.confidence,
+                evidence=[entry.observation for entry in item.evidence],
+                source=(
+                    "explicit"
+                    if any(entry.source == "person_said" for entry in item.evidence)
+                    else "inferred"
                 ),
             )
-        else:
-            row = self.db.fetchone(
-                """
-                SELECT event_id
-                FROM events
-                WHERE person_id = ?
-                  AND kind = 'human_utterance'
-                  AND payload_json LIKE '%静か%'
-                ORDER BY ts DESC
-                LIMIT 1
-                """,
-                (person_id,),
-            )
-            if row:
-                preferences.insert(
-                    0,
-                    PreferenceRecord(
-                        text="prefers quieter interaction when focused",
-                        confidence=0.7,
-                        evidence=[f"utterance evidence: event={row['event_id']}"],
-                        source="inferred",
-                    ),
-                )
-        return preferences[:3]
+            for item in self.current_readings(person_id=person_id)
+            if item.kind == "preference" and item.confidence > 0.5
+        ][:3]
 
 
 def _normalize_topic(text: str) -> str:

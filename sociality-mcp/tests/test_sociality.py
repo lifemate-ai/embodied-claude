@@ -1,5 +1,7 @@
 """Integration tests for the unified sociality MCP facade."""
 
+import asyncio
+
 from freezegun import freeze_time
 
 from sociality_mcp import server
@@ -180,3 +182,24 @@ def test_boundary_recorded_through_the_facade_gates_and_can_be_lifted():
 
     server.lift_boundary(boundary_id=recorded["boundary_id"], source_text="もうええよ")
     assert server.evaluate_action(**query)["decision"] == "allow"
+
+
+def test_sociality_facade_updates_the_model_of_a_person():
+    async def call(name, arguments):
+        # Through the MCP layer, so the nested update schema is exercised too.
+        await server.mcp.call_tool(name, arguments)
+        return server.list_person_readings("kouta")
+
+    [reading] = asyncio.run(
+        call(
+            "observe_person",
+            {
+                "person_id": "kouta",
+                "observation": "返事が短く、ため息をついた",
+                "updates": [{"kind": "feeling", "statement": "疲れている"}],
+            },
+        )
+    )
+    assert reading["confidence"] > 0.6
+    server.forget_person_reading(reading["id"])
+    assert server.list_person_readings("kouta") == []

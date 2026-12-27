@@ -293,6 +293,17 @@ def _pick_must_lists(
         must_include.append(
             "respect the most recent interpretation shift (do not regress to old interpretation)"
         )
+    if user_text:
+        must_include.append(
+            "take in what this message shows about them, spoken or not, and update your "
+            "model of them with observe_person"
+        )
+    if ctx.person_readings:
+        must_include.append(
+            "let the likely readings of them shape what you say and how, without waiting "
+            "for them to spell it out"
+        )
+        must_avoid.append("telling them what they feel instead of responding to it")
     if primary_move == "write_private_reflection":
         must_include.append("explain why this was a reflection, not a nudge")
     if not user_text and primary_move != "stay_silent":

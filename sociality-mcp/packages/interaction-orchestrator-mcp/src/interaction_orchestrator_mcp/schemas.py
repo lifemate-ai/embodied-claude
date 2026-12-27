@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from relationship_mcp.schemas import PersonReading
 from social_core.models import EpistemicClaim, EvidenceType
 from social_core.persona import companion_id
 
@@ -139,6 +140,7 @@ class InteractionContext(BaseModel):
     person_model: dict[str, Any] | None = None
     open_loops: list[OpenLoopSummary] = Field(default_factory=list)
     commitments_due: list[CommitmentSummary] = Field(default_factory=list)
+    person_readings: list[PersonReading] = Field(default_factory=list)
     suggested_followups: list[FollowupSuggestion] = Field(default_factory=list)
 
     self_summary: dict[str, Any] | None = None

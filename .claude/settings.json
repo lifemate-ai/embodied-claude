@@ -43,6 +43,8 @@
       "mcp__sociality__list_open_loops",
       "mcp__sociality__suggest_followup",
       "mcp__sociality__record_boundary",
+      "mcp__sociality__observe_person",
+      "mcp__sociality__list_person_readings",
       "mcp__sociality__ingest_scene_parse",
       "mcp__sociality__resolve_reference",
       "mcp__sociality__get_current_joint_focus",

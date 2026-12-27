@@ -689,6 +689,34 @@ ALTER TABLE person_boundaries ADD COLUMN deny_actions_json TEXT NOT NULL DEFAULT
 ALTER TABLE person_boundaries ADD COLUMN lifted_at TEXT;
 """
 
+_MIGRATION_016_SQL = """
+CREATE TABLE IF NOT EXISTS person_readings (
+    reading_id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL REFERENCES persons(person_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    statement TEXT NOT NULL,
+    log_odds REAL NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS person_reading_evidence (
+    evidence_id TEXT PRIMARY KEY,
+    reading_id TEXT NOT NULL REFERENCES person_readings(reading_id) ON DELETE CASCADE,
+    observation TEXT NOT NULL,
+    source TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    strength TEXT NOT NULL,
+    confidence_before REAL NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_readings_person
+    ON person_readings(person_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_person_reading_evidence_reading
+    ON person_reading_evidence(reading_id, created_at);
+"""
+
 
 MIGRATIONS = [
     Migration(
@@ -940,6 +968,10 @@ MIGRATIONS = [
     Migration(
         name="015_enforceable_boundaries",
         sql=_MIGRATION_015_SQL,
+    ),
+    Migration(
+        name="016_person_readings",
+        sql=_MIGRATION_016_SQL,
     ),
 ]
 
