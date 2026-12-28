@@ -261,6 +261,9 @@ def test_ci_release_gate_covers_linux_macos_and_windows() -> None:
     assert "ubuntu-latest" in workflow
     assert "macos-latest" in workflow
     assert "windows-latest" in workflow
+    # macOS is opt-in and never fails the run.
+    assert "|| '[\"windows-latest\"]'" in workflow
+    assert "continue-on-error: ${{ matrix.os == 'macos-latest' }}" in workflow
     assert "./scripts/setup.sh" in workflow
     assert "./scripts/doctor.sh" in workflow
     assert r"scripts\setup.cmd" in workflow
